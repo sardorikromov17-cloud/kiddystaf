@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang="uz"><head><meta charset="utf-8"><title>Kiddy Ishxona</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#4A57A6">
 <link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes">
-<style>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Bricolage+Grotesque:wght@600;700&display=swap" rel="stylesheet"><style>
 :root{--p:#4A57A6;--p2:#7886D0;--bg:#F2F3FA;--tx:#1B2142;--mu:#64748B;--ln:#E3E6F2}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;font-family:-apple-system,"Segoe UI",Roboto,system-ui,sans-serif;background:linear-gradient(180deg,#DDE1F4,var(--bg) 260px);color:var(--tx);padding-bottom:86px;min-height:100vh}
@@ -103,6 +103,41 @@ nav svg{stroke-width:1.8}nav .on svg{stroke-width:2.2}
 .gtb .hh{color:#4E8A2B;font-weight:700}.tl.cs{padding:10px 12px;border-left-width:1px;align-items:flex-start}.tl.cs b{font-size:20px}.tl.cs span{font-size:12px}
 .fbar{display:flex;gap:8px;overflow-x:auto;padding:0 0 12px;margin:0 -2px;-webkit-overflow-scrolling:touch}.fbar button{flex:none;width:auto;padding:9px 16px;font-size:13px;border-radius:20px;white-space:nowrap}
 .fcam{position:relative;width:100%;max-width:340px;margin-bottom:14px}.fring{position:absolute;inset:8%;border:3px dashed #ffffff99;border-radius:50%;transition:.15s;pointer-events:none}.fring.ok{border:4px solid #86EFAC;box-shadow:0 0 0 4px #86EFAC44}.fring.bad{border:4px solid #FCA5A5}
+/* v9: HR panel dizayni */
+:root{--bg:#f1f5ef;--brand:#1e4d2b;--side:#173d22;--ink:#1e4d2b;--p:#1e4d2b;--p2:#2d6a3e;--ln:#dce5d8;--mu:#6b7a69;--tx:#1c2b1f;--gr:#2d8a4e;--or:#e8892a;--fd:'Bricolage Grotesque','Unbounded',sans-serif}
+html,body{background:var(--bg)!important;font-family:'DM Sans','Onest',system-ui,sans-serif;color:var(--tx)}
+header{background:var(--side)!important;color:#fff!important;border-bottom:0!important}
+header::after{background:linear-gradient(90deg,#7BA23A 0 50%,#E8892A 50% 100%)!important;height:3px!important}
+header b{color:#fff!important}header small{color:#ffffffb3!important}
+header #out{background:#ffffff1f!important;color:#fff!important;border:1px solid #ffffff33!important}
+.lg{background:#fff;color:var(--brand)}
+.c,.tl,.st div,.tile,.b{background:#fff;border:1px solid var(--ln)!important;box-shadow:0 1px 3px #1e4d2b0f,0 6px 18px #1e4d2b0a!important;border-radius:16px!important}
+.hero,.tdh{background:linear-gradient(135deg,var(--side),var(--p2))!important;border:0!important}
+.hero::after{background:#E8892A}.hero::before{background:#9CC24F}
+button,.b.me{background:var(--brand)}button:hover{background:var(--p2)}
+.gh{background:#fff!important;color:var(--brand)!important}
+.g{background:var(--gr)}.g:hover{background:#246f3f}
+.gtb th,.tl.cs{background:var(--brand)}.gtb th{color:#fff}
+.chip.accepted{background:#E3EFE0;color:#1e4d2b}.chip.done,.chip.approved{background:#DDF0DF;color:#1f6b3a}
+.tl{border-left:4px solid var(--gr)}.tl.cb{border-left-color:var(--brand)}
+.tl b,.st b,.c>b:first-child{color:var(--brand)}
+.tile svg{stroke:var(--brand)!important}
+input,select{border-color:var(--ln)}input:focus,select:focus{border-color:var(--p2);box-shadow:0 0 0 3px #2d6a3e22}
+a{color:var(--p2)}
+nav{border:1px solid var(--ln);box-shadow:0 8px 30px #1e4d2b26}
+nav button{color:#7d8c7b}nav .on{color:var(--brand)!important;background:#E3EFE0!important}
+.sk{background:linear-gradient(90deg,#e3efe0,#f4f8f2,#e3efe0);background-size:200% 100%}
+@media(min-width:900px){
+ body{padding-left:230px}
+ header{position:fixed;top:0;left:0;bottom:auto;width:230px;height:auto;padding:22px 18px!important;flex-wrap:wrap;z-index:5;background:var(--side)!important}
+ header::after{display:none}
+ nav{left:0;top:0;padding-top:100px!important;bottom:0;transform:none;width:230px;max-width:none;height:auto;flex-direction:column;border-radius:0;border:0;background:var(--side);box-shadow:none;padding:10px;gap:4px;margin:0;align-items:stretch;overflow:auto}
+ nav button{flex-direction:row;justify-content:flex-start;gap:12px;font-size:14px;padding:12px 14px;color:#ffffffb8}
+ nav button:hover{background:#ffffff14!important}
+ nav .on{background:#ffffff26!important;color:#fff!important}
+ main{max-width:860px;margin:0 auto;padding:28px 24px}
+ .bd{left:auto;right:10px;top:12px}
+}
 </style></head><body>
 <header><div class=lg><img src=logo-k.png alt=K></div><div><b>Kiddy Ishxona</b><small id=who>Boshqaruv tizimi</small></div><button id="out" style="display:none" onclick="db.auth.signOut().then(()=>location.reload())">Chiqish</button></header>
 <div id="dm"></div><main id="v"></main><div id="md"></div><div id="sh" onclick="A.menu()"></div><div id="slipv"></div><nav id="n"></nav>
