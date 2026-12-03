@@ -18,7 +18,7 @@ Deno.serve(async (req) => {
     if (!email) return send(chat, 'Hisobingiz topilmadi. Admin bilan bog\'laning.')
     const { data, error } = await admin.auth.admin.generateLink({ type: 'magiclink', email })
     if (error || !data?.properties?.hashed_token) return send(chat, 'Havola yaratib bo\'lmadi, keyinroq urinib ko\'ring.')
-    return send(chat, `Salom, ${p.full_name}! Kirish uchun tugmani bosing (havola 1 soat amal qiladi, faqat bir marta ishlaydi).`, { reply_markup: { inline_keyboard: [[{ text: '🔑 Kiddy Staf ga kirish', url: `${site}/#otp=${data.properties.hashed_token}` }]], } })
+    return send(chat, `Salom, ${p.full_name}! Kirish uchun tugmani bosing (havola 1 soat amal qiladi, faqat bir marta ishlaydi).`, { reply_markup: { inline_keyboard: [[{ text: '📲 Telegram ichida ochish', web_app: { url: site + '/' } }], [{ text: '🌐 Brauzerda ochish', url: `${site}/#otp=${data.properties.hashed_token}` }]] } })
   }
   try {
     const up = await req.json(), m = up.message
