@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kiddy POS — Kassa</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- Kirish -->
+<section id="v-login" class="view center">
+  <form id="login-form" class="card login">
+    <div class="logo">K</div>
+    <h1>Kiddy kassa</h1>
+    <label>Email<input name="email" type="email" required autocomplete="username"></label>
+    <label>Parol<input name="password" type="password" required autocomplete="current-password"></label>
+    <button class="btn primary big" type="submit">Kirish</button>
+    <p class="err" id="login-err"></p>
+  </form>
+</section>
+
+<!-- Smena ochish -->
+<section id="v-open" class="view center" hidden>
+  <form id="open-form" class="card login">
+    <h1>Smenani ochish</h1>
+    <p class="muted" id="open-who"></p>
+    <label>Kassa raqami<input name="register" type="number" min="1" required></label>
+    <label>Kassadagi naqd (so'm)<input name="cash" type="number" min="0" step="1000" value="0" required></label>
+    <label>Dollar kursi (1 USD = … so'm)<input name="rate" type="number" min="0" step="10"></label>
+    <button class="btn primary big" type="submit">Smenani ochish</button>
+    <button class="btn link" type="button" data-act="logout">Chiqish</button>
+    <p class="err" id="open-err"></p>
+  </form>
+</section>
+
+<!-- Asosiy ilova -->
+<div id="v-app" class="view app" hidden>
+  <nav class="side">
+    <div class="logo">K</div>
+    <button data-page="kassa" class="nav on" title="Kassa">Kassa</button>
+    <button data-page="kirim" class="nav" title="iBox kirimlari">Kirim</button>
+    <button data-page="smena" class="nav" title="Smena">Smena</button>
+    <div class="grow"></div>
+    <button class="nav" data-act="logout" title="Chiqish">Chiqish</button>
+  </nav>
+
+  <!-- KASSA -->
+  <main id="p-kassa" class="page kassa">
+    <div class="col-main">
+      <div class="topbar">
+        <div class="search">
+          <input id="q" placeholder="Shtrix-kod yoki nomi… (F2)" autocomplete="off">
+        </div>
+      </div>
+      <div class="pills">
+        <span class="pill" id="pill-filial"></span>
+        <span class="pill" id="pill-net"></span>
+        <span class="pill" id="pill-cashier"></span>
+        <button class="pill rate" id="pill-rate" title="Kursni o'zgartirish"></button>
+        <span class="pill warn" id="pill-queue" hidden></span>
+      </div>
+      <div id="grid" class="grid"></div>
+      <div id="quick" class="quick"></div>
+    </div>
+
+    <aside class="col-cart">
+      <div id="tabs" class="tabs" role="tablist" aria-label="Ochiq cheklar"></div>
+      <div class="hint">Ctrl+1…9 — almashish · F9 — yangi chek · F12 — to'lash</div>
+      <div class="row gap">
+        <input id="cust-phone" placeholder="Mijoz telefoni (+998…)" class="grow">
+        <button class="btn" id="cust-find">Topish</button>
+      </div>
+      <div id="cust-box"></div>
+      <label class="row gap small">Maslahatchi:
+        <select id="seller" class="grow"><option value="">—</option></select>
+      </label>
+      <div id="cart" class="cart"></div>
+      <div class="row gap">
+        <button class="btn soft grow" id="btn-discount">% Chegirma</button>
+        <button class="btn soft grow" id="btn-clear">Tozalash</button>
+      </div>
+      <div class="totals">
+        <div class="row between"><span>Oraliq summa</span><span id="t-sub">0</span></div>
+        <div class="row between green"><span>Chegirma</span><span id="t-disc">0</span></div>
+        <div class="row between big"><span>Jami</span><span id="t-total">0</span></div>
+        <div class="row end usd" id="t-usd"></div>
+      </div>
+      <button class="btn primary pay" id="btn-pay">To'lash <span class="kbd">F12</span></button>
+    </aside>
+  </main>
+
+  <!-- KIRIM -->
+  <main id="p-kirim" class="page" hidden>
+    <div class="pad">
+      <div class="row between"><h1>iBox'dan kirimlar</h1><button class="btn" id="kirim-refresh">Yangilash</button></div>
+      <p class="muted">Optomda do'konga korxonalararo sotuv qilinishi bilan shu yerda paydo bo'ladi. Sanab tekshiring va qabul qiling.</p>
+      <div id="kirim-list"></div>
+    </div>
+  </main>
+
+  <!-- SMENA -->
+  <main id="p-smena" class="page" hidden>
+    <div class="pad smena">
+      <h1>Smena</h1>
+      <div id="smena-sum" class="card"></div>
+      <div class="row gap wrap">
+        <form id="exp-form" class="card grow">
+          <h2>Xarajat yozish</h2>
+          <label>Turi<select name="category"><option>Paket va qadoq</option><option>Tozalik</option><option>Ovqat</option><option>Transport</option><option>Mayda xarid</option><option>Boshqa</option></select></label>
+          <label>Izoh<input name="note"></label>
+          <label>Summa (so'm)<input name="amount" type="number" min="1" required></label>
+          <button class="btn">Saqlash</button>
+        </form>
+        <form id="out-form" class="card grow">
+          <h2>Inkassatsiya (pul olib ketildi)</h2>
+          <label>So'm<input name="uzs" type="number" min="0" value="0"></label>
+          <label>Dollar<input name="usd" type="number" min="0" value="0"></label>
+          <button class="btn">Saqlash</button>
+        </form>
+        <form id="close-form" class="card grow">
+          <h2>Smenani yopish</h2>
+          <label>Sanalgan naqd so'm<input name="uzs" type="number" min="0" required></label>
+          <label>Sanalgan dollar<input name="usd" type="number" min="0" value="0" required></label>
+          <label>Izoh<input name="note"></label>
+          <button class="btn primary">Smenani yopish</button>
+        </form>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- To'lov oynasi -->
+<dialog id="pay-dlg" class="dlg">
+  <form method="dialog" id="pay-form">
+    <div class="row between"><h1>To'lov</h1><button class="btn" type="button" id="pay-x" aria-label="Yopish">✕</button></div>
+    <div class="paybox">
+      <div><div class="muted">Jami</div><div class="huge" id="pay-total">0</div><div class="muted" id="pay-total-usd"></div></div>
+      <div class="right"><div class="muted">Qoldi</div><div class="huge accent" id="pay-left">0</div></div>
+    </div>
+    <div class="paygrid">
+      <label>Naqd berildi (so'm)<input name="naqd" type="number" min="0" step="1000"></label>
+      <label>Dollar berildi ($)<input name="usd" type="number" min="0" step="1"></label>
+      <label>Karta (so'm)<input name="karta" type="number" min="0"></label>
+      <label>QR to'lov (so'm)<input name="qr" type="number" min="0"></label>
+      <label>Ball (1 ball = 1 so'm)<input name="ball" type="number" min="0"></label>
+      <label id="nasiya-wrap">Nasiya (so'm)<input name="nasiya" type="number" min="0"></label>
+    </div>
+    <div class="row gap wrap" id="pay-quick"></div>
+    <div class="change">Qaytim: <b id="pay-change">0</b> so'm</div>
+    <p class="err" id="pay-err"></p>
+    <div class="row gap end">
+      <label class="row gap small"><input type="checkbox" id="pay-print" checked> Chek chop etish</label>
+      <button class="btn primary big" value="ok" id="pay-ok">Yakunlash</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" hidden></div>
+<div id="print-area"></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
