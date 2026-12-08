@@ -15,7 +15,7 @@
   <form id="login-form" class="card login">
     <div class="logo">K</div>
     <h1>Kiddy kassa</h1>
-    <label>Email<input name="email" type="email" required autocomplete="username"></label>
+    <label>Login<input name="login" required autocomplete="username" autocapitalize="off" spellcheck="false"></label>
     <label>Parol<input name="password" type="password" required autocomplete="current-password"></label>
     <button class="btn primary big" type="submit">Kirish</button>
     <p class="err" id="login-err"></p>
@@ -43,6 +43,7 @@
     <button data-page="kassa" class="nav on" title="Kassa">Kassa</button>
     <button data-page="kirim" class="nav" title="iBox kirimlari">Kirim</button>
     <button data-page="smena" class="nav" title="Smena">Smena</button>
+    <button data-page="admin" class="nav" title="Xodimlar va to'lov turlari" hidden>Sozlama</button>
     <div class="grow"></div>
     <button class="nav" data-act="logout" title="Chiqish">Chiqish</button>
   </nav>
@@ -68,7 +69,8 @@
 
     <aside class="col-cart">
       <div id="tabs" class="tabs" role="tablist" aria-label="Ochiq cheklar"></div>
-      <div class="hint">Ctrl+1…9 — almashish · F9 — yangi chek · F12 — to'lash</div>
+      <div class="hint row between"><span><b id="tabs-count"></b> · F9 yangi · F12 to'lash</span>
+        <button class="btn link small" id="tabs-clean" type="button" style="height:auto;padding:0">Bo'shlarini yopish</button></div>
       <div class="row gap">
         <input id="cust-phone" placeholder="Mijoz telefoni (+998…)" class="grow">
         <button class="btn" id="cust-find">Topish</button>
@@ -130,6 +132,35 @@
       </div>
     </div>
   </main>
+
+  <!-- SOZLAMA (rahbar) -->
+  <main id="p-admin" class="page" hidden>
+    <div class="pad smena">
+      <h1>Sozlama</h1>
+      <div class="card">
+        <h2>Kassa foydalanuvchilari</h2>
+        <p class="muted small">Bu ro'yxat xodimlar dasturidan alohida. Faqat shu yerda qo'shilganlar kassaga kira oladi.</p>
+        <div id="u-list"></div>
+        <form id="u-form" class="row gap wrap end" style="margin-top:12px">
+          <label>Ism familiya<input name="full_name" required></label>
+          <label>Login<input name="login" required pattern="[a-zA-Z0-9._\-]{3,30}" autocapitalize="off" autocomplete="off"></label>
+          <label>Parol<input name="password" type="password" minlength="6" required autocomplete="new-password"></label>
+          <label>Rol<select name="role"></select></label>
+          <label>Filial<select name="filial"></select></label>
+          <button class="btn primary">Qo'shish</button>
+        </form>
+      </div>
+      <div class="card">
+        <h2>To'lov turlari</h2>
+        <p class="muted small">Naqd, dollar, ball va nasiya doim bor. Bu yerda karta va boshqa turlarni qo'shasiz; o'chirilgan tur kassada ko'rinmaydi, eski hisobotlarda qoladi.</p>
+        <div id="pt-list"></div>
+        <form id="pt-form" class="row gap end" style="margin-top:12px">
+          <label class="grow">Yangi tur nomi<input name="name" required placeholder="masalan: Payme"></label>
+          <button class="btn primary">Qo'shish</button>
+        </form>
+      </div>
+    </div>
+  </main>
 </div>
 
 <!-- To'lov oynasi -->
@@ -143,11 +174,10 @@
     <div class="paygrid">
       <label>Naqd berildi (so'm)<input name="naqd" type="number" min="0" step="1000"></label>
       <label>Dollar berildi ($)<input name="usd" type="number" min="0" step="1"></label>
-      <label>Karta (so'm)<input name="karta" type="number" min="0"></label>
-      <label>QR to'lov (so'm)<input name="qr" type="number" min="0"></label>
       <label>Ball (1 ball = 1 so'm)<input name="ball" type="number" min="0"></label>
       <label id="nasiya-wrap">Nasiya (so'm)<input name="nasiya" type="number" min="0"></label>
     </div>
+    <div class="paygrid" id="pay-types"></div>
     <div class="row gap wrap" id="pay-quick"></div>
     <div class="change">Qaytim: <b id="pay-change">0</b> so'm</div>
     <p class="err" id="pay-err"></p>

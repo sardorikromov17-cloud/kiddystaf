@@ -2,7 +2,10 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import { SUPABASE_URL, SUPABASE_ANON_KEY, DEFAULT_REGISTER } from "./config.js";
 
-const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+// Kassa sessiyasi xodimlar dasturi (kiddystaf) sessiyasidan alohida saqlanadi
+const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { storageKey: "kp-kassa-auth" } });
+const LOGIN_DOMAIN = "kassa.kiddytoys.local";
+const MAX_TABS = 20;
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const fmt = (n) => Math.round(Number(n) || 0).toLocaleString("ru-RU").replace(/ /g, " ");
@@ -19,6 +22,7 @@ const S = {
   list: [],            // qidiruv uchun massiv
   staff: [],
   settings: {},
+  payTypes: [],        // [{code,name,active,sort}] — rahbar qo'shgan to'lov turlari
   tabs: [], active: 0,
   online: navigator.onLine,
 };
@@ -60,8 +64,10 @@ $("#login-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const f = new FormData(e.target);
   $("#login-err").textContent = "";
-  const { error } = await sb.auth.signInWithPassword({ email: f.get("email"), password: f.get("password") });
-  if (error) return ($("#login-err").textContent = "Email yoki parol noto'g'ri");
+  const login = String(f.get("login")).trim().toLowerCase();
+  const email = login.includes("@") ? login : `${login}@${LOGIN_DOMAIN}`;
+  const { error } = await sb.auth.signInWithPassword({ email, password: f.get("password") });
+  if (error) return ($("#login-err").textContent = "Login yoki parol noto'g'ri");
   await afterLogin();
 });
 
@@ -72,14 +78,17 @@ document.addEventListener("click", async (e) => {
 async function afterLogin() {
   const { data: u } = await sb.auth.getUser();
   const { data: me, error } = await sb.from("staff").select("user_id,full_name,role,filial_id,active").eq("user_id", u.user.id).maybeSingle();
-  if (error || !me || !me.active) { show("v-login"); $("#login-err").textContent = "Siz xodimlar ro'yxatida yo'qsiz"; return; }
+  if (error || !me || !me.active) { await sb.auth.signOut(); show("v-login"); $("#login-err").textContent = "Bu foydalanuvchi kassaga kira olmaydi"; return; }
   S.me = me;
   if (!me.filial_id) { show("v-login"); $("#login-err").textContent = "Xodimga filial biriktirilmagan (rahbar uchun hisobotlar keyingi bosqichda)"; return; }
-  const [{ data: fil }, { data: st }, { data: staff }] = await Promise.all([
+  const [{ data: fil }, { data: st }, { data: staff }, { data: pt }] = await Promise.all([
     sb.from("filials").select("*").eq("id", me.filial_id).single(),
     sb.from("pos_settings").select("key,value"),
     sb.from("staff").select("user_id,full_name,role").eq("filial_id", me.filial_id).eq("active", true),
+    sb.from("pay_types").select("code,name,active,sort").order("sort"),
   ]);
+  if (pt) { S.payTypes = pt; localStorage.setItem("kp_pay_types", JSON.stringify(pt)); }
+  else S.payTypes = JSON.parse(localStorage.getItem("kp_pay_types") || "[]");
   S.filial = fil; S.staff = staff || [];
   (st || []).forEach((r) => (S.settings[r.key] = r.value));
 
@@ -109,7 +118,8 @@ async function startApp() {
   show("v-app");
   $$(".nav[data-page]").forEach((b) => {
     const p = b.dataset.page;
-    b.hidden = (p === "kirim" && !can("rahbar", "mudir", "omborchi")) || (p !== "kirim" && can("omborchi"));
+    b.hidden = (p === "kirim" && !can("rahbar", "mudir", "omborchi")) || (p === "admin" && !can("rahbar"))
+      || (p !== "kirim" && can("omborchi"));
     b.onclick = () => goPage(p);
   });
   if (!can("omborchi")) {
@@ -126,6 +136,7 @@ function goPage(p) {
   $$(".page").forEach((el) => (el.hidden = el.id !== "p-" + p));
   if (p === "kirim") loadKirim();
   if (p === "smena") loadSmena();
+  if (p === "admin") loadAdmin();
   if (p === "kassa") setTimeout(() => $("#q").focus(), 0);
 }
 
@@ -262,18 +273,43 @@ function tabTotals(t) {
 function renderTabs() {
   $("#tabs").innerHTML = S.tabs.map((t, i) => {
     const tt = tabTotals(t);
-    const title = t.customer?.full_name || (t.items.length ? "Mijoz" : "Bo'sh");
-    return `<button role="tab" aria-selected="${i === S.active}" class="tab ${i === S.active ? "on" : ""}" data-i="${i}">
-      <b>${i + 1} · ${esc(title)}</b><span>${t.items.length ? fmt(tt.total) : "—"}</span></button>`;
-  }).join("") + (S.tabs.length < 9 ? `<button class="tab add" data-act="newtab" aria-label="Yangi chek (F9)">+</button>` : "");
+    const title = t.customer?.full_name?.split(" ")[0] || "";
+    return `<div role="tab" tabindex="0" aria-selected="${i === S.active}" class="tab ${i === S.active ? "on" : ""}" data-i="${i}">
+      <b>${i + 1}${title ? " · " + esc(title) : ""}</b><span>${t.items.length ? fmt(tt.total) : "bo'sh"}</span>
+      <button class="tab-x" data-x="${i}" aria-label="${i + 1}-chekni yopish" title="Yopish / tozalash">✕</button></div>`;
+  }).join("") + (S.tabs.length < MAX_TABS ? `<button class="tab add" data-act="newtab" aria-label="Yangi chek (F9)">+</button>` : "");
+  $("#tabs-count").textContent = `${S.tabs.length} / ${MAX_TABS}`;
+  $("#tabs").querySelector(".tab.on")?.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 $("#tabs").addEventListener("click", (e) => {
-  const b = e.target.closest("button"); if (!b) return;
-  if (b.dataset.act === "newtab") return addTab();
-  switchTab(Number(b.dataset.i));
+  const x = e.target.closest("[data-x]");
+  if (x) { e.stopPropagation(); return removeTab(Number(x.dataset.x)); }
+  if (e.target.closest("[data-act=newtab]")) return addTab();
+  const t = e.target.closest(".tab[data-i]"); if (t) switchTab(Number(t.dataset.i));
 });
+$("#tabs").addEventListener("keydown", (e) => {
+  const t = e.target.closest(".tab[data-i]");
+  if (t && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); switchTab(Number(t.dataset.i)); }
+});
+function removeTab(i) {
+  const t = S.tabs[i]; if (!t) return;
+  if (t.items.length && !confirm(`${i + 1}-chekda ${t.items.length} ta tovar bor. O'chirib tashlaysizmi?`)) return;
+  S.tabs.splice(i, 1);
+  if (!S.tabs.length) S.tabs.push(newTab());
+  if (S.active > i || S.active >= S.tabs.length) S.active = Math.max(0, S.active - 1);
+  saveTabs(); renderTabs(); renderCart(); qEl.focus();
+}
+$("#tabs-clean").onclick = () => {
+  const empty = S.tabs.filter((t) => !t.items.length).length;
+  if (!empty) return toast("Bo'sh chek yo'q");
+  const keep = S.tabs[S.active];
+  S.tabs = S.tabs.filter((t) => t.items.length || t === keep);
+  if (!S.tabs.length) S.tabs.push(newTab());
+  S.active = Math.max(0, S.tabs.indexOf(keep));
+  saveTabs(); renderTabs(); renderCart(); toast("Bo'sh cheklar yopildi");
+};
 function addTab() {
-  if (S.tabs.length >= 9) return toast("Ko'pi bilan 9 ta ochiq chek", true);
+  if (S.tabs.length >= MAX_TABS) return toast(`Ko'pi bilan ${MAX_TABS} ta ochiq chek. Keraksizini ✕ bilan yoping`, true);
   S.tabs.push(newTab()); switchTab(S.tabs.length - 1);
 }
 function switchTab(i) {
@@ -327,7 +363,8 @@ $("#cart").addEventListener("change", (e) => {
   saveTabs(); renderCart(); renderTabs();
 });
 $("#btn-clear").onclick = () => {
-  if (!cur().items.length || confirm("Chekni tozalaysizmi?")) { closeTab(); }
+  const t = cur(); if (!t.items.length) return;
+  if (confirm("Chekdagi tovarlarni tozalaysizmi?")) { t.items = []; t.discount = 0; saveTabs(); renderCart(); renderTabs(); }
 };
 function closeTab() {
   S.tabs.splice(S.active, 1);
@@ -377,7 +414,7 @@ $("#btn-pay").onclick = openPay;
 function openPay() {
   const t = cur(); if (!t.items.length) return;
   const tt = tabTotals(t);
-  pf.reset(); $("#pay-err").textContent = "";
+  renderPayTypes(); pf.reset(); $("#pay-err").textContent = "";
   $("#pay-total").textContent = fmt(tt.total);
   const r = S.shift?.usd_rate;
   $("#pay-total-usd").textContent = r ? `≈ $${(tt.total / r).toFixed(2)} · kurs ${fmt(r)}` : "Dollar kursi qo'yilmagan";
@@ -385,15 +422,29 @@ function openPay() {
   pf.ball.disabled = !t.customer?.points;
   $("#nasiya-wrap").hidden = !(can("rahbar", "mudir") && t.customer);
   const quick = [tt.total, Math.ceil(tt.total / 10000) * 10000, Math.ceil(tt.total / 50000) * 50000, Math.ceil(tt.total / 100000) * 100000];
-  $("#pay-quick").innerHTML = [...new Set(quick)].map((v) => `<button type="button" class="btn" data-v="${v}">Naqd ${fmt(v)}</button>`).join("")
-    + `<button type="button" class="btn" data-karta>Hammasi karta</button>`;
+  $("#pay-quick").innerHTML = [...new Set(quick)].map((v) => `<button type="button" class="btn" data-v="${v}">Naqd ${fmt(v)}</button>`).join("");
   calcPay(); dlg.showModal(); pf.naqd.focus();
 }
 $("#pay-quick").addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
-  if (b.dataset.karta !== undefined) { pf.reset(); pf.karta.value = tabTotals(cur()).total; }
-  else pf.naqd.value = b.dataset.v;
+  pf.naqd.value = b.dataset.v;
   calcPay();
+});
+const activeTypes = () => S.payTypes.filter((t) => t.active);
+const typeName = (code) => ({ naqd: "Naqd", usd: "Dollar", ball: "Ball", nasiya: "Nasiya" })[code]
+  || S.payTypes.find((t) => t.code === code)?.name || code;
+function renderPayTypes() {
+  $("#pay-types").innerHTML = activeTypes().map((t) => `<label>${esc(t.name)} (so'm)
+    <span class="row"><input name="pt_${t.code}" data-pt="${t.code}" type="number" min="0" class="grow">
+    <button type="button" class="btn fill" data-fill="pt_${t.code}" title="Qolgan summani shu turga yozish">= qolgani</button></span></label>`).join("")
+    || `<p class="muted small">Karta/Click turlari qo'shilmagan (Sozlama → To'lov turlari)</p>`;
+}
+$("#pay-types").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-fill]"); if (!b) return;
+  // qolgan summani (naqd/dollarsiz) shu turga yozadi
+  const inp = pf[b.dataset.fill];
+  inp.value = ""; pf.naqd.value = ""; pf.usd.value = "";
+  inp.value = Math.max(0, calcPay().rem); calcPay(); inp.focus();
 });
 pf.addEventListener("input", calcPay);
 $("#pay-x").onclick = () => dlg.close();
@@ -402,16 +453,17 @@ function calcPay() {
   const t = cur(); const total = tabTotals(t).total;
   const n = (k) => Math.max(0, Number(pf[k].value) || 0);
   const rate = Number(S.shift?.usd_rate) || 0;
-  const karta = n("karta"), qr = n("qr"), ball = Math.min(n("ball"), t.customer?.points || 0), nasiya = n("nasiya");
+  const typed = $$("[data-pt]", pf).map((el) => ({ method: el.dataset.pt, amount_uzs: Math.max(0, Number(el.value) || 0) })).filter((x) => x.amount_uzs);
+  const typedSum = typed.reduce((a, x) => a + x.amount_uzs, 0);
+  const ball = Math.min(n("ball"), t.customer?.points || 0), nasiya = n("nasiya");
   const usdGiven = n("usd"), naqdGiven = n("naqd");
-  const rem = total - karta - qr - ball - nasiya;
+  const rem = total - typedSum - ball - nasiya;
   const usdVal = Math.round(usdGiven * rate);
   const usdAmt = Math.max(0, Math.min(usdVal, rem));
   const naqdAmt = Math.max(0, rem - usdAmt);
   const left = rem - usdVal - naqdGiven;
   const pays = [];
-  if (karta) pays.push({ method: "karta", amount_uzs: karta });
-  if (qr) pays.push({ method: "qr", amount_uzs: qr });
+  pays.push(...typed);
   if (ball) pays.push({ method: "ball", amount_uzs: ball });
   if (nasiya) pays.push({ method: "nasiya", amount_uzs: nasiya });
   if (usdGiven) pays.push({ method: "usd", amount_uzs: usdAmt, given: usdGiven, change_uzs: Math.max(0, usdVal - usdAmt) });
@@ -421,8 +473,8 @@ function calcPay() {
   $("#pay-change").textContent = fmt(left < 0 ? change : 0);
   const ok = rem >= 0 && left <= 0;
   $("#pay-ok").disabled = !ok;
-  $("#pay-err").textContent = rem < 0 ? "Karta/QR/ball summasi chekdan oshib ketdi" : "";
-  return { ok, pays, ball, change, total };
+  $("#pay-err").textContent = rem < 0 ? "Karta/Click/ball summasi chekdan oshib ketdi" : "";
+  return { ok, pays, ball, change, total, rem };
 }
 
 pf.addEventListener("submit", async (e) => {
@@ -483,7 +535,6 @@ async function flushQueue() {
 function printReceipt(t, c, id, pts) {
   const tt = { sub: t.items.reduce((s, i) => s + i.price * i.qty, 0), disc: t.discount || 0 };
   const total = tt.sub - Math.min(tt.disc, tt.sub);
-  const label = { naqd: "Naqd", karta: "Karta", qr: "QR", usd: "Dollar", ball: "Ball", nasiya: "Nasiya" };
   $("#print-area").innerHTML = `
     <div class="r-c r-big">KIDDY TOYS</div>
     <div class="r-c">${esc(S.filial.name)}${S.filial.phone ? " · " + esc(S.filial.phone) : ""}</div>
@@ -494,7 +545,7 @@ function printReceipt(t, c, id, pts) {
     <div class="r-hr"></div>
     ${tt.disc ? `<div class="r-row"><span>Chegirma</span><span>−${fmt(tt.disc)}</span></div>` : ""}
     <div class="r-row r-big"><span>JAMI</span><span>${fmt(total)}</span></div>
-    ${c.pays.map((p) => `<div class="r-row"><span>${label[p.method]}${p.method === "usd" ? ` $${p.given}` : ""}</span><span>${fmt(p.amount_uzs)}</span></div>`).join("")}
+    ${c.pays.map((p) => `<div class="r-row"><span>${esc(typeName(p.method))}${p.method === "usd" ? ` $${p.given}` : ""}</span><span>${fmt(p.amount_uzs)}</span></div>`).join("")}
     ${c.change ? `<div class="r-row"><span>Qaytim</span><span>${fmt(c.change)}</span></div>` : ""}
     ${t.customer ? `<div class="r-row"><span>${esc(t.customer.full_name)}</span><span>+${fmt(pts || 0)} ball</span></div>` : ""}
     <div class="r-hr"></div>
@@ -541,8 +592,8 @@ async function loadSmena() {
   if (error) return (box.innerHTML = `<p class="err">${esc(errText(error))}</p>`);
   const kv = (k, v) => `<div><span class="muted">${k}</span><b>${v}</b></div>`;
   box.innerHTML = `<h2>Smena #${S.shift.id} · Kassa ${S.shift.register_no} · ${new Date(S.shift.opened_at).toLocaleString("ru-RU")} dan</h2>
-    <div class="kv">${kv("Cheklar", s.receipts)}${kv("Savdo", fmt(s.total))}${kv("Naqd", fmt(s.naqd))}${kv("Karta", fmt(s.karta))}
-    ${kv("QR", fmt(s.qr))}${kv("Dollar", "$" + fmt(s.usd_given) + " (" + fmt(s.usd_uzs) + ")")}${kv("Ball", fmt(s.ball))}${kv("Nasiya", fmt(s.nasiya))}
+    <div class="kv">${kv("Cheklar", s.receipts)}${kv("Savdo", fmt(s.total))}${kv("Naqd", fmt(s.naqd))}
+    ${(s.by_type || []).map((x) => kv(esc(x.name), fmt(x.sum))).join("")}${kv("Dollar", "$" + fmt(s.usd_given) + " (" + fmt(s.usd_uzs) + ")")}${kv("Ball", fmt(s.ball))}${kv("Nasiya", fmt(s.nasiya))}
     ${kv("Xarajatlar", "−" + fmt(s.expenses))}${kv("Inkassatsiya", "−" + fmt(s.cash_out_uzs) + " / $" + fmt(s.cash_out_usd))}
     ${kv("Kutilgan naqd so'm", fmt(s.expected_uzs))}${kv("Kutilgan dollar", "$" + fmt(s.expected_usd))}</div>`;
 }
@@ -566,6 +617,89 @@ $("#close-form").addEventListener("submit", async (e) => {
   if (error) return toast(errText(error), true);
   alert(`Smena yopildi.\nSo'm farqi: ${fmt(data.diff_uzs)}\nDollar farqi: $${fmt(data.diff_usd)}`);
   localStorage.removeItem(tabsKey()); location.reload();
+});
+
+
+// ---------------- sozlama (faqat rahbar) ----------------
+const ROLE_UZ = { rahbar: "Rahbar", mudir: "Mudir", kassir: "Kassir", omborchi: "Omborchi", sotuvchi: "Sotuvchi" };
+let FILIALS = [];
+async function usersApi(body) {
+  const { data, error } = await sb.functions.invoke("kassa-users", { body });
+  if (error) {
+    let m = errText(error);
+    try { m = (await error.context.json()).error || m; } catch {}
+    throw new Error(m);
+  }
+  if (data?.error) throw new Error(data.error);
+  return data;
+}
+async function loadAdmin() {
+  if (!can("rahbar")) return;
+  if (!FILIALS.length) FILIALS = (await sb.from("filials").select("id,name").order("id")).data || [];
+  const fopt = (sel) => `<option value="">— (hamma filial)</option>` + FILIALS.map((f) => `<option value="${f.id}" ${String(sel) === String(f.id) ? "selected" : ""}>${esc(f.name)}</option>`).join("");
+  const ropt = (sel) => Object.entries(ROLE_UZ).map(([k, v]) => `<option value="${k}" ${sel === k ? "selected" : ""}>${v}</option>`).join("");
+  $("#u-form").filial.innerHTML = fopt(S.me.filial_id);
+  $("#u-form").role.innerHTML = ropt("kassir");
+
+  const { data: users, error } = await sb.rpc("kp_staff_list");
+  $("#u-list").innerHTML = error ? `<p class="err">${esc(errText(error))}</p>` : `<table class="tbl"><tr><th>Ism</th><th>Login</th><th>Rol</th><th>Filial</th><th></th></tr>
+    ${users.map((u) => `<tr data-u="${u.user_id}" class="${u.active ? "" : "off"}">
+      <td><input data-f="full_name" value="${esc(u.full_name)}"></td>
+      <td><b>${esc(u.login || "—")}</b></td>
+      <td><select data-f="role">${ropt(u.role)}</select></td>
+      <td><select data-f="filial_id">${fopt(u.filial_id)}</select></td>
+      <td class="row gap">
+        ${u.login && u.login !== "rahbar" ? `<button class="btn" data-pw>Parol</button>` : ""}
+        <button class="btn ${u.active ? "" : "primary"}" data-act-toggle="${u.active ? 0 : 1}">${u.active ? "O'chirish" : "Yoqish"}</button></td></tr>`).join("")}</table>`;
+
+  const types = (await sb.from("pay_types").select("code,name,active,sort").order("sort")).data || [];
+  S.payTypes = types; localStorage.setItem("kp_pay_types", JSON.stringify(types));
+  $("#pt-list").innerHTML = `<table class="tbl"><tr><th>Nomi</th><th>Kod</th><th>Tartib</th><th>Holat</th></tr>
+    ${types.map((t) => `<tr data-pt-row="${t.code}" class="${t.active ? "" : "off"}">
+      <td><input data-f="name" value="${esc(t.name)}"></td><td><code>${esc(t.code)}</code></td>
+      <td><input data-f="sort" type="number" value="${t.sort}" style="width:70px"></td>
+      <td><label class="row gap small"><input type="checkbox" data-f="active" ${t.active ? "checked" : ""}> Kassada ko'rinadi</label></td></tr>`).join("")}</table>`;
+}
+$("#u-form").addEventListener("submit", async (e) => {
+  e.preventDefault(); const f = e.target;
+  try {
+    await usersApi({ action: "create", login: f.login.value, password: f.password.value, full_name: f.full_name.value, role: f.role.value, filial_id: f.filial.value || null });
+    f.reset(); toast("Kassa foydalanuvchisi qo'shildi"); loadAdmin();
+  } catch (err) { toast(errText(err), true); }
+});
+$("#u-list").addEventListener("change", async (e) => {
+  const tr = e.target.closest("[data-u]"); const k = e.target.dataset.f; if (!tr || !k) return;
+  try { await usersApi({ action: "update", user_id: tr.dataset.u, [k]: e.target.value || null }); toast("Saqlandi"); }
+  catch (err) { toast(errText(err), true); loadAdmin(); }
+});
+$("#u-list").addEventListener("click", async (e) => {
+  const tr = e.target.closest("[data-u]"); if (!tr) return;
+  try {
+    if (e.target.closest("[data-pw]")) {
+      const pw = prompt("Yangi parol (kamida 6 belgi):"); if (!pw) return;
+      await usersApi({ action: "password", user_id: tr.dataset.u, password: pw }); toast("Parol o'zgartirildi");
+    } else if (e.target.dataset.actToggle !== undefined) {
+      await usersApi({ action: "update", user_id: tr.dataset.u, active: e.target.dataset.actToggle === "1" }); loadAdmin();
+    }
+  } catch (err) { toast(errText(err), true); }
+});
+async function savePayType(code, name, active, sort) {
+  const { error } = await sb.rpc("kp_pay_type_save", { p_code: code, p_name: name, p_active: active, p_sort: Number(sort) || 100 });
+  if (error) throw error;
+}
+$("#pt-form").addEventListener("submit", async (e) => {
+  e.preventDefault(); const f = e.target;
+  const code = f.name.value.toLowerCase().replace(/[‘’'`ʻʼ]/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 30);
+  if (code.length < 2) return toast("Nomini lotincha yozing", true);
+  if (S.payTypes.some((t) => t.code === code)) return toast("Bunday tur bor", true);
+  try { await savePayType(code, f.name.value, true, (S.payTypes.length + 1) * 10); f.reset(); toast("To'lov turi qo'shildi"); loadAdmin(); }
+  catch (err) { toast(errText(err), true); }
+});
+$("#pt-list").addEventListener("change", async (e) => {
+  const tr = e.target.closest("[data-pt-row]"); if (!tr) return;
+  const v = (k) => tr.querySelector(`[data-f=${k}]`);
+  try { await savePayType(tr.dataset.ptRow, v("name").value, v("active").checked, v("sort").value); toast("Saqlandi"); loadAdmin(); }
+  catch (err) { toast(errText(err), true); }
 });
 
 // ---------------- klaviatura ----------------
