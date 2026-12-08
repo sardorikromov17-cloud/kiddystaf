@@ -288,7 +288,7 @@ async function loadCatalog() {
       fetchAll("products", "id,name,sku,unit,photo_url,category_name,active,warranty_months"),
       fetchAll("product_barcodes", "barcode,product_id"),
       fetchAll("store_prices", "product_id,price", (q) => q.eq("filial_id", f)),
-      fetchAll("stock", "product_id,qty,reserved,shelf", (q) => q.eq("filial_id", f)),
+      fetchAll("stock", "product_id,qty,reserved,shelf", (q) => q.eq("filial_id", f)).catch(() => fetchAll("stock", "product_id,qty,shelf", (q) => q.eq("filial_id", f))),
     ]);
     const cat = { products, barcodes, prices, stock, at: Date.now() };
     indexCatalog(cat); await idbSet(key, cat);
