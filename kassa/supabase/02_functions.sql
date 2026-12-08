@@ -206,7 +206,9 @@ begin
   end if;
   if v_nasiya > 0 then
     if v_cust.id is null then raise exception 'Nasiya uchun mijoz tanlang'; end if;
-    if r = 'kassir' then raise exception 'Kassir nasiyaga bera olmaydi'; end if;
+    if r = 'kassir' and coalesce((select value #>> '{}' from pos_settings where key = 'nasiya_kassir'), 'true') <> 'true' then
+      raise exception 'Kassir qarzga bera olmaydi (Admin → Sozlamalar)';
+    end if;
   end if;
 
   v_pts_add := floor((v_total - v_pts_used) / 1000 * _setting_num('points_per_1000', 1));

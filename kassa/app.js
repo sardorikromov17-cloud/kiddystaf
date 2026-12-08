@@ -206,7 +206,7 @@ async function startApp() {
   show("v-app");
   $$(".nav[data-page]").forEach((b) => {
     const p = b.dataset.page;
-    b.hidden = (p === "kirim" && !can("rahbar", "mudir", "omborchi")) || (p === "admin" && !can("rahbar"))
+    b.hidden = (p === "kirim" && !can("rahbar", "mudir", "omborchi")) || (p === "admin" && !can("rahbar", "mudir"))
       || (p !== "kirim" && can("omborchi"));
     b.onclick = () => goPage(p);
   });
@@ -224,7 +224,9 @@ function goPage(p) {
   $$(".page").forEach((el) => (el.hidden = el.id !== "p-" + p));
   if (p === "kirim") loadKirim();
   if (p === "smena") loadSmena();
-  if (p === "admin") loadAdmin();
+  if (p === "admin") adminTab(ADMIN_TAB);
+  if (p === "savdo") { initDates("#sv-f"); loadSales(); }
+  if (p === "qaytar") { initDates("#qt-f"); }
   if (p === "kassa") setTimeout(() => $("#q").focus(), 0);
 }
 
@@ -435,6 +437,7 @@ function renderCart() {
   $("#cust-phone").value = t.customer?.phone || "";
   $("#cust-box").innerHTML = t.customer ? `<div class="cust"><span>${esc(t.customer.full_name)} · ${fmt(t.customer.points)} ball${Number(t.customer.debt) ? " · qarz " + fmt(t.customer.debt) : ""}</span><button class="btn link" id="cust-x">×</button></div>` : "";
   $("#btn-pay").disabled = !t.items.length;
+  $("#btn-debt").textContent = t.customer && Number(t.customer.debt) > 0 ? `Qarzni to'lash (${fmt(t.customer.debt)})` : "Mijoz qarzini to'lash";
 }
 $("#cart").addEventListener("click", (e) => {
   const row = e.target.closest(".ci"); if (!row) return;
@@ -508,7 +511,9 @@ function openPay() {
   $("#pay-total-usd").textContent = r ? `≈ $${(tt.total / r).toFixed(2)} · kurs ${fmt(r)}` : "Dollar kursi qo'yilmagan";
   pf.usd.disabled = !r;
   pf.ball.disabled = !t.customer?.points;
-  $("#nasiya-wrap").hidden = !(can("rahbar", "mudir") && t.customer);
+  const nasiyaOk = can("rahbar", "mudir") || (can("kassir") && S.settings.nasiya_kassir !== false && S.settings.nasiya_kassir !== "false");
+  $("#nasiya-wrap").hidden = !(nasiyaOk && t.customer);
+  $("#nasiya-hint").hidden = !(nasiyaOk && !t.customer);
   const quick = [tt.total, Math.ceil(tt.total / 10000) * 10000, Math.ceil(tt.total / 50000) * 50000, Math.ceil(tt.total / 100000) * 100000];
   $("#pay-quick").innerHTML = [...new Set(quick)].map((v) => `<button type="button" class="btn" data-v="${v}">Naqd ${fmt(v)}</button>`).join("");
   calcPay(); dlg.showModal(); pf.naqd.focus();
@@ -519,7 +524,7 @@ $("#pay-quick").addEventListener("click", (e) => {
   calcPay();
 });
 const activeTypes = () => S.payTypes.filter((t) => t.active);
-const typeName = (code) => ({ naqd: "Naqd", usd: "Dollar", ball: "Ball", nasiya: "Nasiya" })[code]
+const typeName = (code) => ({ naqd: "Naqd", usd: "Dollar", ball: "Ball", nasiya: "Qarzga", qarz: "Qarzdan" })[code]
   || S.payTypes.find((t) => t.code === code)?.name || code;
 function renderPayTypes() {
   $("#pay-types").innerHTML = activeTypes().map((t) => `<label>${esc(t.name)} (so'm)
@@ -527,6 +532,11 @@ function renderPayTypes() {
     <button type="button" class="btn fill" data-fill="pt_${t.code}" title="Qolgan summani shu turga yozish">= qolgani</button></span></label>`).join("")
     || `<p class="muted small">Karta/Click turlari qo'shilmagan (Sozlama → To'lov turlari)</p>`;
 }
+$("#nasiya-wrap").addEventListener("click", (e) => {
+  if (!e.target.closest("[data-fill]")) return;
+  pf.nasiya.value = ""; pf.naqd.value = ""; pf.usd.value = "";
+  pf.nasiya.value = Math.max(0, calcPay().rem); calcPay();
+});
 $("#pay-types").addEventListener("click", (e) => {
   const b = e.target.closest("[data-fill]"); if (!b) return;
   // qolgan summani (naqd/dollarsiz) shu turga yozadi
@@ -620,14 +630,15 @@ async function flushQueue() {
 }
 
 // ---------------- chek ----------------
-function printReceipt(t, c, id, pts) {
+function printReceipt(t, c, id, pts, opt = {}) {
   const tt = { sub: t.items.reduce((s, i) => s + i.price * i.qty, 0), disc: t.discount || 0 };
   const total = tt.sub - Math.min(tt.disc, tt.sub);
   $("#print-area").innerHTML = `
     <div class="r-c r-big">KIDDY TOYS</div>
     <div class="r-c">${esc(S.filial.name)}${S.filial.phone ? " · " + esc(S.filial.phone) : ""}</div>
-    <div class="r-c">Chek ${id ? "#" + id : "(offlayn)"} · ${new Date().toLocaleString("ru-RU")}</div>
-    <div class="r-c">Kassir: ${esc(S.me.full_name)}</div>
+    ${opt.copy ? `<div class="r-c r-big">NUSXA</div>` : ""}
+    <div class="r-c">Chek ${id ? "#" + id : "(offlayn)"} · ${new Date(opt.date || Date.now()).toLocaleString("ru-RU")}</div>
+    <div class="r-c">Kassir: ${esc(opt.cashier || S.me.full_name)}</div>
     <div class="r-hr"></div>
     ${t.items.map((i) => `<div>${esc(i.name)}</div><div class="r-row"><span>${i.qty} × ${fmt(i.price)}</span><span>${fmt(i.qty * i.price)}</span></div>`).join("")}
     <div class="r-hr"></div>
@@ -681,7 +692,8 @@ async function loadSmena() {
   const kv = (k, v) => `<div><span class="muted">${k}</span><b>${v}</b></div>`;
   box.innerHTML = `<h2>Smena #${S.shift.id} · Kassa ${S.shift.register_no} · ${new Date(S.shift.opened_at).toLocaleString("ru-RU")} dan</h2>
     <div class="kv">${kv("Cheklar", s.receipts)}${kv("Savdo", fmt(s.total))}${kv("Naqd", fmt(s.naqd))}
-    ${(s.by_type || []).map((x) => kv(esc(x.name), fmt(x.sum))).join("")}${kv("Dollar", "$" + fmt(s.usd_given) + " (" + fmt(s.usd_uzs) + ")")}${kv("Ball", fmt(s.ball))}${kv("Nasiya", fmt(s.nasiya))}
+    ${(s.by_type || []).map((x) => kv(esc(x.name), fmt(x.sum))).join("")}${kv("Dollar", "$" + fmt(s.usd_given) + " (" + fmt(s.usd_uzs) + ")")}${kv("Ball", fmt(s.ball))}${kv("Qarzga sotildi", fmt(s.nasiya))}
+    ${kv("Qarz to'landi", fmt(s.debt_paid || 0))}${kv("Qaytarildi", (s.returns_count || 0) + " ta · −" + fmt(s.returns || 0))}
     ${kv("Xarajatlar", "−" + fmt(s.expenses))}${kv("Inkassatsiya", "−" + fmt(s.cash_out_uzs) + " / $" + fmt(s.cash_out_usd))}
     ${kv("Kutilgan naqd so'm", fmt(s.expected_uzs))}${kv("Kutilgan dollar", "$" + fmt(s.expected_usd))}</div>`;
 }
@@ -792,6 +804,360 @@ $("#pt-list").addEventListener("change", async (e) => {
   try { await savePayType(tr.dataset.ptRow, v("name").value, v("active").checked, v("sort").value); toast("Saqlandi"); loadAdmin(); }
   catch (err) { toast(errText(err), true); }
 });
+
+// ================= umumiy: sana, filial, dialog =================
+const todayStr = (d = 0) => { const t = new Date(Date.now() - d * 864e5); return new Date(t.getTime() - t.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+async function ensureFilials() {
+  if (!FILIALS.length) FILIALS = (await sb.from("filials").select("id,name").order("id")).data || [];
+  $$(".fil-only").forEach((l) => (l.hidden = !can("rahbar")));
+  $$(".fil-only select").forEach((sel) => {
+    if (sel.options.length) return;
+    sel.innerHTML = `<option value="">Hamma filial</option>` + FILIALS.map((f) => `<option value="${f.id}">${esc(f.name)}</option>`).join("");
+  });
+}
+function initDates(form) {
+  const f = $(form); if (!f.from.value) { f.from.value = todayStr(); f.to.value = todayStr(); }
+  ensureFilials();
+}
+const fval = (f) => ({ from: f.from.value || todayStr(), to: f.to.value || todayStr(), filial: f.filial?.value ? Number(f.filial.value) : null });
+const d2 = $("#dlg2");
+function openD2(title, html) { $("#d2-title").textContent = title; $("#d2-body").innerHTML = html; d2.showModal(); }
+$("#d2-x").onclick = () => d2.close();
+const dt = (x) => new Date(x).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+const needShift = () => { if (!S.shift) { toast("Avval smenani oching (kassa sahifasi)", true); return false; } return true; };
+const moneyMethods = () => [{ code: "naqd", name: "Naqd" }, ...activeTypes()];
+
+// ================= mijoz qarzini to'lash =================
+$("#btn-debt").onclick = async () => {
+  let c = cur().customer;
+  if (!c) {
+    let phone = prompt("Mijoz telefon raqami:"); if (!phone) return;
+    phone = phone.replace(/[^\d+]/g, ""); if (!phone.startsWith("+")) phone = "+998" + phone.slice(-9);
+    const { data } = await sb.from("customers").select("id,full_name,phone,points,debt").eq("phone", phone).maybeSingle();
+    if (!data) return toast("Mijoz topilmadi", true);
+    c = data;
+  }
+  openDebt(c);
+};
+async function openDebt(c) {
+  if (!needShift()) return;
+  const { data: fresh } = await sb.from("customers").select("id,full_name,phone,points,debt").eq("id", c.id).single();
+  c = fresh || c;
+  if (!(Number(c.debt) > 0)) return toast(`${c.full_name}: qarzi yo'q`);
+  const rate = Number(S.shift.usd_rate) || 0;
+  openD2("Qarz to'lash", `<form id="debt-form" class="col gap">
+    <div class="paybox"><div><div class="muted">${esc(c.full_name)} · ${esc(c.phone || "")}</div><div class="huge">${fmt(c.debt)}</div><div class="muted">umumiy qarz, so'm</div></div></div>
+    <div class="row gap wrap end">
+      <label>To'lov turi<select name="method">${moneyMethods().map((m) => `<option value="${m.code}">${esc(m.name)}</option>`).join("")}${rate ? `<option value="usd">Dollar</option>` : ""}</select></label>
+      <label>Summa, so'm<input name="amount" type="number" min="1" max="${c.debt}" required></label>
+      <button type="button" class="btn" id="debt-all">Hammasi</button>
+      <label id="debt-usd-w" hidden>Dollar berildi ($)<input name="usd" type="number" min="0" step="0.01"></label>
+      <label id="debt-given-w">Naqd berildi<input name="given" type="number" min="0"></label>
+    </div>
+    <label>Izoh<input name="note"></label>
+    <div class="change">Qaytim: <b id="debt-change">0</b> so'm</div>
+    <p class="err" id="debt-err"></p>
+    <div class="row end gap"><label class="row gap small"><input type="checkbox" id="debt-print" checked> Kvitansiya chop etish</label><button class="btn primary big">To'lovni qabul qilish</button></div>
+  </form>`);
+  const f = $("#debt-form");
+  const upd = () => {
+    const m = f.method.value; $("#debt-usd-w").hidden = m !== "usd"; $("#debt-given-w").hidden = m !== "naqd";
+    f.amount.readOnly = m === "usd";
+    if (m === "usd") f.amount.value = Math.min(Math.round((Number(f.usd.value) || 0) * rate), Number(c.debt)) || "";
+    const ch = m === "naqd" ? (Number(f.given.value) || 0) - (Number(f.amount.value) || 0)
+             : m === "usd" ? Math.round((Number(f.usd.value) || 0) * rate) - (Number(f.amount.value) || 0) : 0;
+    $("#debt-change").textContent = fmt(Math.max(0, ch));
+  };
+  f.addEventListener("input", upd); f.method.onchange = upd; upd();
+  $("#debt-all").onclick = () => { f.amount.value = c.debt; upd(); };
+  f.onsubmit = async (e) => {
+    e.preventDefault(); const m = f.method.value; const amt = Number(f.amount.value);
+    const pay = { method: m, amount_uzs: amt };
+    if (m === "naqd") { const g = Number(f.given.value) || amt; if (g < amt) return ($("#debt-err").textContent = "Berilgan pul kam"); pay.given = g; pay.change_uzs = g - amt; }
+    if (m === "usd") { const u = Number(f.usd.value) || 0; pay.given = u; pay.change_uzs = Math.max(0, Math.round(u * rate) - amt); }
+    const { data, error } = await sb.rpc("pay_debt", { p: { client_uuid: uuid(), shift_id: S.shift.id, customer_id: c.id, note: f.note.value, payments: [pay] } });
+    if (error) return ($("#debt-err").textContent = errText(error));
+    d2.close();
+    if (cur().customer?.id === c.id) { cur().customer.debt = data.debt_left; saveTabs(); renderCart(); }
+    if ($("#debt-print").checked) printSlip("QARZ TO'LOVI", [[c.full_name, ""], ["To'landi (" + typeName(m) + ")", fmt(amt)], ...(pay.change_uzs ? [["Qaytim", fmt(pay.change_uzs)]] : []), ["Qolgan qarz", fmt(data.debt_left)]]);
+    toast(`Qabul qilindi: ${fmt(amt)}. Qolgan qarz: ${fmt(data.debt_left)}`);
+    if (!$("#p-admin").hidden) loadDebtors();
+  };
+}
+function printSlip(title, rows) {
+  $("#print-area").innerHTML = `<div class="r-c r-big">KIDDY TOYS</div><div class="r-c">${esc(S.filial.name)}</div>
+    <div class="r-c r-big">${esc(title)}</div><div class="r-c">${new Date().toLocaleString("ru-RU")} · ${esc(S.me.full_name)}</div><div class="r-hr"></div>
+    ${rows.map(([a, b]) => `<div class="r-row"><span>${esc(a)}</span><span>${esc(b)}</span></div>`).join("")}<div class="r-hr"></div>
+    <div class="r-c">Imzo: ____________</div>`;
+  setTimeout(() => window.print(), 50);
+}
+
+// ================= savdolar ro'yxati =================
+$("#sv-f").addEventListener("submit", (e) => { e.preventDefault(); loadSales(); });
+async function loadSales() {
+  const f = $("#sv-f"), v = fval(f);
+  $("#sv-list").innerHTML = `<p class="muted">Yuklanmoqda…</p>`;
+  const { data, error } = await sb.rpc("sales_list", { p_from: v.from, p_to: v.to, p_filial: v.filial, p_q: f.q.value.trim() || null, p_limit: 500 });
+  if (error) return ($("#sv-list").innerHTML = `<p class="err">${esc(errText(error))}</p>`);
+  const sum = data.reduce((a, r) => a + Number(r.total), 0), ret = data.reduce((a, r) => a + Number(r.returned), 0);
+  const kv = (k, v) => `<div><span class="muted">${k}</span><b>${v}</b></div>`;
+  $("#sv-sum").innerHTML = kv("Cheklar", data.length) + kv("Savdo", fmt(sum)) + kv("Qaytarildi", fmt(ret)) + kv("Sof", fmt(sum - ret));
+  $("#sv-list").innerHTML = data.length ? `<table class="tbl"><tr><th>№</th><th>Vaqt</th>${can("rahbar") ? "<th>Filial</th>" : ""}<th>Kassir</th><th>Mijoz</th><th>Tovar</th><th>To'lov</th><th class="r">Summa</th><th></th></tr>
+    ${data.map((r) => `<tr class="click" data-rid="${r.id}"><td><b>${r.id}</b></td><td>${dt(r.created_at)}</td>${can("rahbar") ? `<td>${esc(r.filial)}</td>` : ""}
+      <td>${esc(r.cashier || "")}</td><td>${esc(r.customer || "")}</td><td>${r.items}</td>
+      <td>${esc((r.methods || "").split(",").map(typeName).join(", "))}</td><td class="r"><b>${fmt(r.total)}</b></td>
+      <td>${r.status === "returned" ? `<span class="badge red">qaytarilgan</span>` : Number(r.returned) ? `<span class="badge">qisman qaytgan −${fmt(r.returned)}</span>` : ""}</td></tr>`).join("")}</table>`
+    : `<p class="muted">Bu davrda savdo yo'q</p>`;
+}
+$("#sv-list").addEventListener("click", (e) => { const tr = e.target.closest("[data-rid]"); if (tr) openReceipt(Number(tr.dataset.rid)); });
+async function openReceipt(id) {
+  const { data: r, error } = await sb.rpc("receipt_lookup", { p_id: id });
+  if (error) return toast(errText(error), true);
+  openD2(`Chek #${r.id}`, `<p class="muted">${new Date(r.created_at).toLocaleString("ru-RU")} · kassir ${esc(r.cashier || "")}${r.customer ? " · mijoz " + esc(r.customer.full_name) : ""}</p>
+    <table class="tbl"><tr><th>Tovar</th><th class="r">Soni</th><th class="r">Narx</th><th class="r">Summa</th><th class="r">Qaytgan</th></tr>
+    ${r.items.map((i) => `<tr><td>${esc(i.name)}</td><td class="r">${fmt(i.qty)}</td><td class="r">${fmt(i.price)}</td><td class="r">${fmt(i.price * i.qty)}</td><td class="r">${Number(i.returned_qty) ? `<span class="badge red">${fmt(i.returned_qty)}</span>` : ""}</td></tr>`).join("")}</table>
+    <div class="row between" style="margin-top:8px"><span>Chegirma: ${fmt(r.discount)}</span><b>Jami: ${fmt(r.total)} so'm</b></div>
+    <p>${r.payments.map((p) => `${esc(typeName(p.method))}: <b>${fmt(p.amount_uzs)}</b>`).join(" · ")}</p>
+    <div class="row gap end"><button class="btn" id="rc-print">Qayta chop etish</button>
+    ${r.status !== "returned" ? `<button class="btn primary" id="rc-ret">Qaytarish</button>` : ""}</div>`);
+  $("#rc-print").onclick = () => printReceipt({ items: r.items, discount: r.discount, customer: r.customer }, { pays: r.payments, change: 0 }, r.id, 0, { copy: true, date: r.created_at, cashier: r.cashier });
+  if ($("#rc-ret")) $("#rc-ret").onclick = () => { d2.close(); goPage("qaytar"); qtSeg("new"); $("#qt-rid").value = r.id; loadReturnReceipt(r); };
+}
+
+// ================= qaytarish =================
+let QT = null;   // { mode:'chek'|'tovar', r?, items:[] }
+function qtSeg(v) {
+  $$("#qt-seg button").forEach((b) => b.classList.toggle("on", b.dataset.v === v));
+  $("#qt-new").hidden = v !== "new"; $("#qt-list-box").hidden = v === "new";
+  if (v !== "new") { initDates("#qt-f"); loadReturns(v); }
+}
+$("#qt-seg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) qtSeg(b.dataset.v); });
+$("#qt-f").addEventListener("submit", (e) => { e.preventDefault(); loadReturns($("#qt-seg .on").dataset.v); });
+$("#qt-rid").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#qt-load").click(); });
+$("#qt-load").onclick = async () => {
+  const id = Number(String($("#qt-rid").value).replace(/\D/g, "")); if (!id) return;
+  const { data, error } = await sb.rpc("receipt_lookup", { p_id: id });
+  if (error) return toast(errText(error), true);
+  loadReturnReceipt(data);
+};
+const methodSelect = (withDebt) => `<label>Pul qaytarish usuli<select name="method">${moneyMethods().map((m) => `<option value="${m.code}">${esc(m.name)}</option>`).join("")}${withDebt ? `<option value="qarz">Mijoz qarzidan ayirish</option>` : ""}</select></label>`;
+const REASONS = ["Nuqsonli / singan", "Yoqmadi", "O'lchami / yoshi to'g'ri kelmadi", "Noto'g'ri tovar berilgan", "Boshqa"];
+const reasonField = () => `<label>Sabab<select name="reason">${REASONS.map((x) => `<option>${x}</option>`).join("")}</select></label><label class="grow">Izoh<input name="note"></label>`;
+function loadReturnReceipt(r) {
+  if (r.status === "returned") return toast("Bu chek to'liq qaytarilgan", true);
+  QT = { mode: "chek", r };
+  const nasiya = r.payments.filter((p) => p.method === "nasiya").reduce((a, p) => a + Number(p.amount_uzs), 0);
+  const f = $("#qt-form"); f.hidden = false;
+  f.innerHTML = `<h2>Chek #${r.id} · ${new Date(r.created_at).toLocaleString("ru-RU")}${r.customer ? " · " + esc(r.customer.full_name) : ""}</h2>
+    ${r.days > Number(S.settings.return_days ?? 14) && can("kassir") ? `<p class="err">Chekka ${r.days} kun bo'ldi — kassir qaytara olmaydi, mudirni chaqiring.</p>` : ""}
+    <table class="tbl"><tr><th>Tovar</th><th class="r">Sotilgan</th><th class="r">Qaytgan</th><th class="r">Narx (chegirma bilan)</th><th>Qaytariladi</th></tr>
+    ${r.items.map((i, k) => { const left = i.qty - i.returned_qty; return `<tr><td>${esc(i.name)}</td><td class="r">${fmt(i.qty)}</td><td class="r">${fmt(i.returned_qty)}</td><td class="r">${fmt(i.net_price)}</td>
+      <td>${left > 0 ? `<span class="row gap"><input type="number" min="0" max="${left}" value="0" data-k="${k}" style="width:80px"><button type="button" class="btn fill" data-all="${k}">hammasi (${fmt(left)})</button></span>` : "—"}</td></tr>`; }).join("")}</table>
+    <div class="row gap wrap end">${reasonField()}${methodSelect(!!r.customer && Number(r.customer.debt) > 0)}</div>
+    ${nasiya ? `<p class="muted small">Bu chek qarzga sotilgan (${fmt(nasiya)}). Mijoz hali to'lamagan qism avval uning qarzidan ayiriladi, pul faqat qolganiga qaytariladi.</p>` : ""}
+    <div class="change">Qaytariladi: <b id="qt-sum">0</b> so'm</div>
+    <div class="row end gap"><button type="button" class="btn" id="qt-cancel">Bekor</button><button class="btn primary big">Qaytarishni tasdiqlash</button></div>`;
+  qtCalc();
+}
+$("#qt-nochek").onclick = () => {
+  if (!can("rahbar", "mudir")) return toast("Cheksiz qaytarishni faqat mudir yoki rahbar qiladi", true);
+  QT = { mode: "tovar", items: [], customer: null };
+  const f = $("#qt-form"); f.hidden = false;
+  f.innerHTML = `<h2>Cheksiz qaytarish (tovar bo'yicha)</h2>
+    <div class="row gap wrap end"><label class="grow">Tovar (shtrix-kod yoki nomi)<input id="qt-q" autocomplete="off"></label>
+      <label>Mijoz telefoni (ixtiyoriy)<input id="qt-phone" placeholder="+998…"></label><button type="button" class="btn" id="qt-cust">Topish</button></div>
+    <div id="qt-sugg" class="row gap wrap"></div><div id="qt-custbox" class="muted"></div>
+    <table class="tbl" id="qt-items"></table>
+    <div class="row gap wrap end">${reasonField()}${methodSelect(false)}</div>
+    <div class="change">Qaytariladi: <b id="qt-sum">0</b> so'm</div>
+    <div class="row end gap"><button type="button" class="btn" id="qt-cancel">Bekor</button><button class="btn primary big">Qaytarishni tasdiqlash</button></div>`;
+  renderQtItems(); $("#qt-q").focus();
+};
+function renderQtItems() {
+  $("#qt-items").innerHTML = `<tr><th>Tovar</th><th>Soni</th><th>Narx</th><th class="r">Summa</th><th></th></tr>` + QT.items.map((i, k) =>
+    `<tr><td>${esc(i.name)}</td><td><input type="number" min="1" value="${i.qty}" data-q="${k}" style="width:70px"></td>
+     <td><input type="number" min="0" value="${i.price}" data-p="${k}" style="width:110px"></td><td class="r">${fmt(i.qty * i.price)}</td>
+     <td><button type="button" class="btn link" data-rm="${k}">✕</button></td></tr>`).join("");
+  qtCalc();
+}
+$("#qt-form").addEventListener("input", (e) => {
+  if (e.target.id === "qt-q") {
+    const v = e.target.value.trim(); const pid = S.byBarcode.get(v);
+    const list = pid ? [S.products.get(pid)] : v.length > 1 ? search(v).slice(0, 8) : [];
+    $("#qt-sugg").innerHTML = list.filter(Boolean).map((p) => `<button type="button" class="btn" data-add="${p.id}">${esc(p.name)} · ${p.price != null ? fmt(p.price) : "narx yo'q"}</button>`).join("");
+    return;
+  }
+  if (QT?.mode === "tovar" && e.target.dataset.q) { QT.items[e.target.dataset.q].qty = Math.max(1, Number(e.target.value) || 1); }
+  if (QT?.mode === "tovar" && e.target.dataset.p) { QT.items[e.target.dataset.p].price = Math.max(0, Number(e.target.value) || 0); }
+  qtCalc();
+});
+$("#qt-form").addEventListener("click", async (e) => {
+  const t = e.target;
+  if (t.id === "qt-cancel") { $("#qt-form").hidden = true; QT = null; return; }
+  if (t.dataset.all !== undefined) { const inp = $(`#qt-form [data-k="${t.dataset.all}"]`); inp.value = inp.max; qtCalc(); }
+  if (t.dataset.add) {
+    const p = S.products.get(Number(t.dataset.add));
+    const ex = QT.items.find((x) => x.product_id === p.id);
+    if (ex) ex.qty++; else QT.items.push({ product_id: p.id, name: p.name, qty: 1, price: p.price || 0 });
+    $("#qt-q").value = ""; $("#qt-sugg").innerHTML = ""; renderQtItems(); $("#qt-q").focus();
+  }
+  if (t.dataset.rm !== undefined) { QT.items.splice(Number(t.dataset.rm), 1); renderQtItems(); }
+  if (t.id === "qt-cust") {
+    let phone = $("#qt-phone").value.replace(/[^\d+]/g, ""); if (!phone) return;
+    if (!phone.startsWith("+")) phone = "+998" + phone.slice(-9);
+    const { data } = await sb.from("customers").select("id,full_name,phone,debt").eq("phone", phone).maybeSingle();
+    QT.customer = data || null;
+    $("#qt-custbox").textContent = data ? `${data.full_name} · qarzi ${fmt(data.debt)}` : "Mijoz topilmadi";
+    const sel = $("#qt-form").method;
+    if (data && Number(data.debt) > 0 && ![...sel.options].some((o) => o.value === "qarz")) sel.insertAdjacentHTML("beforeend", `<option value="qarz">Mijoz qarzidan ayirish</option>`);
+  }
+});
+$("#qt-form").addEventListener("keydown", (e) => {
+  if (e.target.id === "qt-q" && e.key === "Enter") { e.preventDefault(); $("#qt-sugg [data-add]")?.click(); }
+});
+function qtCalc() {
+  let sum = 0;
+  if (QT?.mode === "chek") $$("#qt-form [data-k]").forEach((inp) => { sum += (Number(inp.value) || 0) * QT.r.items[inp.dataset.k].net_price; });
+  if (QT?.mode === "tovar") sum = QT.items.reduce((a, i) => a + i.qty * i.price, 0);
+  if ($("#qt-sum")) $("#qt-sum").textContent = fmt(sum);
+  return sum;
+}
+$("#qt-form").addEventListener("submit", async (e) => {
+  e.preventDefault(); if (!needShift() || !QT) return;
+  const f = e.target;
+  const reason = f.reason.value + (f.note.value ? ": " + f.note.value : "");
+  let items;
+  if (QT.mode === "chek") items = $$("#qt-form [data-k]").map((inp) => ({ receipt_item_id: QT.r.items[inp.dataset.k].id, qty: Number(inp.value) || 0, name: QT.r.items[inp.dataset.k].name, price: QT.r.items[inp.dataset.k].net_price })).filter((x) => x.qty > 0);
+  else items = QT.items.map((i) => ({ product_id: i.product_id, qty: i.qty, price: i.price, name: i.name }));
+  if (!items.length) return toast("Qaytariladigan tovar soni kiritilmagan", true);
+  const sum = qtCalc();
+  if (!confirm(`${fmt(sum)} so'mlik tovar qaytariladi (${typeName(f.method.value === "qarz" ? "nasiya" : f.method.value)}). Tasdiqlaysizmi?`)) return;
+  const p = { client_uuid: uuid(), shift_id: S.shift.id, receipt_id: QT.r?.id ?? null, customer_id: QT.customer?.id ?? null,
+    method: f.method.value, reason, items: items.map(({ name, ...x }) => (QT.mode === "chek" ? { receipt_item_id: x.receipt_item_id, qty: x.qty } : x)) };
+  const { data, error } = await sb.rpc("do_return", { p });
+  if (error) return toast(errText(error), true);
+  printSlip("QAYTARISH #" + data.id, [...(QT.r ? [["Chek", "#" + QT.r.id]] : []), ...items.map((i) => [`${i.name} × ${i.qty}`, fmt(i.qty * i.price)]),
+    ["Jami", fmt(data.total)], ...(Number(data.debt_part) ? [["Qarzdan ayirildi", fmt(data.debt_part)]] : []), ["Pul qaytarildi", fmt(data.cash_back)], ["Sabab", reason]]);
+  toast(`Qaytarildi: ${fmt(data.total)}. Pul: ${fmt(data.cash_back)}${Number(data.debt_part) ? ", qarzdan: " + fmt(data.debt_part) : ""}`);
+  for (const i of items) { const pid = i.product_id ?? QT.r?.items.find((x) => x.id === i.receipt_item_id)?.product_id; const pr = S.products.get(pid); if (pr) pr.qty += i.qty; }
+  $("#qt-form").hidden = true; QT = null; $("#qt-rid").value = "";
+});
+async function loadReturns(mode) {
+  const v = fval($("#qt-f")); const box = $("#qt-list"); box.innerHTML = `<p class="muted">Yuklanmoqda…</p>`;
+  const { data, error } = await sb.rpc("returns_list", { p_from: v.from, p_to: v.to, p_filial: v.filial });
+  if (error) return (box.innerHTML = `<p class="err">${esc(errText(error))}</p>`);
+  if (mode === "chek") {
+    const L = data.by_return;
+    box.innerHTML = L.length ? `<p><b>${L.length}</b> ta qaytarish · jami <b>${fmt(L.reduce((a, x) => a + Number(x.total), 0))}</b> so'm</p>
+      <table class="tbl"><tr><th>№</th><th>Vaqt</th><th>Chek</th>${can("rahbar") ? "<th>Filial</th>" : ""}<th>Kassir</th><th>Mijoz</th><th>Tovarlar</th><th>Usul</th><th>Sabab</th><th class="r">Summa</th></tr>
+      ${L.map((x) => `<tr><td>${x.id}</td><td>${dt(x.created_at)}</td><td>${x.receipt_id ? `<a href="#" data-open="${x.receipt_id}">#${x.receipt_id}</a>` : `<span class="badge">cheksiz</span>`}</td>
+        ${can("rahbar") ? `<td>${esc(x.filial)}</td>` : ""}<td>${esc(x.cashier || "")}</td><td>${esc(x.customer || "")}</td>
+        <td>${(x.items || []).map((i) => `${esc(i.name)} × ${fmt(i.qty)}`).join("<br>")}</td>
+        <td>${x.method === "qarz" ? "Qarzdan" : esc(typeName(x.method))}${Number(x.debt_part) && x.method !== "qarz" ? `<br><small>qarzdan ${fmt(x.debt_part)}</small>` : ""}</td>
+        <td>${esc(x.reason || "")}</td><td class="r"><b>${fmt(x.total)}</b></td></tr>`).join("")}</table>` : `<p class="muted">Bu davrda qaytarish yo'q</p>`;
+  } else {
+    const L = data.by_product;
+    box.innerHTML = L.length ? `<table class="tbl"><tr><th>Tovar</th><th class="r">Qaytgan soni</th><th class="r">Necha marta</th><th class="r">Summa</th><th>Sabablar</th></tr>
+      ${L.map((x) => `<tr><td>${esc(x.name)}</td><td class="r">${fmt(x.qty)}</td><td class="r">${x.times}</td><td class="r"><b>${fmt(x.sum)}</b></td><td>${esc(x.reasons || "")}</td></tr>`).join("")}</table>`
+      : `<p class="muted">Bu davrda qaytarish yo'q</p>`;
+  }
+}
+$("#qt-list").addEventListener("click", (e) => { const a = e.target.closest("[data-open]"); if (a) { e.preventDefault(); openReceipt(Number(a.dataset.open)); } });
+
+// ================= admin panel =================
+let ADMIN_TAB = "hisobot";
+$("#ad-seg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) adminTab(b.dataset.v); });
+function adminTab(v) {
+  $$("#ad-seg .rahbar-only").forEach((b) => (b.hidden = !can("rahbar")));
+  if (!can("rahbar") && ["xodim", "tolov", "sozlama"].includes(v)) v = "hisobot";
+  ADMIN_TAB = v;
+  $$("#ad-seg button").forEach((b) => b.classList.toggle("on", b.dataset.v === v));
+  $$(".ad").forEach((s) => (s.hidden = s.id !== "ad-" + v));
+  if (v === "hisobot") { initDates("#rp-f"); loadReport(); }
+  if (v === "qarz") loadDebtors();
+  if (v === "xodim" || v === "tolov") loadAdmin();
+  if (v === "sozlama") loadSettings();
+  if (v === "jurnal") loadAudit();
+}
+$("#rp-f").addEventListener("submit", (e) => { e.preventDefault(); loadReport(); });
+$("#rp-f").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-range]"); if (!b) return;
+  const f = $("#rp-f"); f.from.value = todayStr(Number(b.dataset.range)); f.to.value = todayStr(); loadReport();
+});
+async function loadReport() {
+  const v = fval($("#rp-f")); const out = $("#rp-out"); out.innerHTML = `<p class="muted">Yuklanmoqda…</p>`;
+  const { data: r, error } = await sb.rpc("admin_report", { p_from: v.from, p_to: v.to, p_filial: v.filial });
+  if (error) return (out.innerHTML = `<p class="err">${esc(errText(error))}</p>`);
+  const card = (k, val, sub = "") => `<div><span class="muted">${k}</span><b>${val}</b>${sub ? `<small class="muted">${sub}</small>` : ""}</div>`;
+  const net = r.sales - r.returns;
+  const profit = r.cost != null ? (r.sales - r.cost) - (r.returns - (r.returns_cost || 0)) : null;
+  const tbl = (title, rows, cols) => `<div class="card"><h2>${title}</h2>${rows.length ? `<table class="tbl"><tr>${cols.map((c) => `<th class="${c[2] || ""}">${c[0]}</th>`).join("")}</tr>
+    ${rows.map((x) => `<tr>${cols.map((c) => `<td class="${c[2] || ""}">${c[1](x)}</td>`).join("")}</tr>`).join("")}</table>` : `<p class="muted">Ma'lumot yo'q</p>`}</div>`;
+  const max = Math.max(1, ...r.by_day.map((d) => Number(d.sales)));
+  out.innerHTML = `<div class="kv cards">
+      ${card("Savdo", fmt(r.sales), r.receipts + " ta chek")}${card("O'rtacha chek", fmt(r.avg))}
+      ${card("Qaytarildi", fmt(r.returns))}${card("Sof savdo", fmt(net))}
+      ${profit != null ? card("Yalpi foyda", fmt(profit), net ? Math.round(profit * 100 / net) + "% marja" : "") : ""}
+      ${card("Chegirmalar", fmt(r.discount))}${card("Qarzga berildi", fmt(r.nasiya))}${card("Qarz to'landi", fmt(r.debt_paid))}
+      ${card("Mijozlar umumiy qarzi", fmt(r.debt_total))}${card("Kassa xarajatlari", fmt(r.expenses))}</div>
+    <div class="grid2">
+      ${tbl("Kunlar bo'yicha", r.by_day, [["Kun", (x) => x.day], ["", (x) => `<div class="bar" style="width:${Math.round(Number(x.sales) * 100 / max)}%"></div>`], ["Cheklar", (x) => x.receipts, "r"], ["Savdo", (x) => fmt(x.sales), "r"]])}
+      ${tbl("To'lov turlari", r.by_method, [["Tur", (x) => esc(x.name)], ["Summa", (x) => fmt(x.sum), "r"]])}
+      ${can("rahbar") ? tbl("Filiallar", r.by_filial, [["Filial", (x) => esc(x.name)], ["Cheklar", (x) => x.receipts, "r"], ["Savdo", (x) => fmt(x.sales), "r"]]) : ""}
+      ${tbl("Kassirlar", r.by_cashier, [["Kassir", (x) => esc(x.name)], ["Cheklar", (x) => x.receipts, "r"], ["Savdo", (x) => fmt(x.sales), "r"]])}
+      ${tbl("Maslahatchilar", r.by_seller, [["Xodim", (x) => esc(x.name)], ["Cheklar", (x) => x.receipts, "r"], ["Savdo", (x) => fmt(x.sales), "r"]])}
+      ${tbl("Eng ko'p sotilgan 15 tovar", r.top, [["Tovar", (x) => esc(x.name)], ["Soni", (x) => fmt(x.qty), "r"], ["Summa", (x) => fmt(x.sum), "r"]])}
+    </div>`;
+}
+async function loadDebtors() {
+  const box = $("#db-list"); box.innerHTML = `<p class="muted">Yuklanmoqda…</p>`;
+  const { data, error } = await sb.rpc("debtors_list");
+  if (error) return (box.innerHTML = `<p class="err">${esc(errText(error))}</p>`);
+  const tot = data.reduce((a, x) => a + Number(x.debt), 0);
+  box.innerHTML = data.length ? `<h2>Qarzdorlar: ${data.length} ta · jami ${fmt(tot)} so'm</h2><table class="tbl"><tr><th>Mijoz</th><th>Telefon</th><th class="r">Qarz</th><th>Oxirgi xarid</th><th>Oxirgi to'lov</th><th></th></tr>
+    ${data.map((x) => `<tr><td>${esc(x.full_name)}</td><td>${esc(x.phone || "")}</td><td class="r"><b>${fmt(x.debt)}</b></td>
+      <td>${x.last_sale ? dt(x.last_sale) : ""}</td><td>${x.last_payment ? dt(x.last_payment) : "—"}</td>
+      <td><button class="btn" data-pay='${esc(JSON.stringify({ id: x.id, full_name: x.full_name, phone: x.phone, debt: x.debt }))}'>To'lov qabul qilish</button></td></tr>`).join("")}</table>`
+    : `<p class="muted">Qarzdor mijoz yo'q</p>`;
+}
+$("#db-list").addEventListener("click", (e) => { const b = e.target.closest("[data-pay]"); if (b) openDebt(JSON.parse(b.dataset.pay)); });
+async function loadSettings() {
+  const { data } = await sb.from("pos_settings").select("key,value");
+  (data || []).forEach((r) => (S.settings[r.key] = r.value));
+  const f = $("#st-form"), st = S.settings, dl = st.discount_limit || {};
+  const b = (v) => v === true || v === "true";
+  f.nasiya_kassir.checked = b(st.nasiya_kassir ?? true); f.return_kassir.checked = b(st.return_kassir ?? true);
+  f.debt_limit.value = Number(st.debt_limit ?? 0); f.return_days.value = Number(st.return_days ?? 14);
+  f.dl_kassir.value = dl.kassir ?? 5; f.dl_mudir.value = dl.mudir ?? 15; f.dl_rahbar.value = dl.rahbar ?? 100;
+  f.markup_percent.value = Number(st.markup_percent ?? 40); f.price_rounding.value = Number(st.price_rounding ?? 1000); f.points_per_1000.value = Number(st.points_per_1000 ?? 1);
+}
+$("#st-form").addEventListener("submit", async (e) => {
+  e.preventDefault(); const f = e.target;
+  const vals = {
+    nasiya_kassir: f.nasiya_kassir.checked, return_kassir: f.return_kassir.checked,
+    debt_limit: Number(f.debt_limit.value) || 0, return_days: Number(f.return_days.value) || 0,
+    discount_limit: { kassir: Number(f.dl_kassir.value) || 0, mudir: Number(f.dl_mudir.value) || 0, rahbar: Number(f.dl_rahbar.value) || 0 },
+    markup_percent: Number(f.markup_percent.value) || 0, price_rounding: Number(f.price_rounding.value) || 0, points_per_1000: Number(f.points_per_1000.value) || 0,
+  };
+  let n = 0;
+  for (const [k, v] of Object.entries(vals)) {
+    if (JSON.stringify(S.settings[k]) === JSON.stringify(v) || String(S.settings[k]) === String(v)) continue;
+    const { error } = await sb.rpc("kp_setting_save", { p_key: k, p_value: v });
+    if (error) return toast(errText(error), true);
+    S.settings[k] = v; n++;
+  }
+  toast(n ? `Saqlandi (${n} ta o'zgarish, jurnalga yozildi)` : "O'zgarish yo'q");
+});
+async function loadAudit() {
+  const box = $("#au-list"); box.innerHTML = `<p class="muted">Yuklanmoqda…</p>`;
+  const { data, error } = await sb.rpc("audit_list", { p_limit: 300 });
+  if (error) return (box.innerHTML = `<p class="err">${esc(errText(error))}</p>`);
+  const lv = { past: "", orta: "blue", yuqori: "red" };
+  box.innerHTML = `<table class="tbl"><tr><th>Vaqt</th><th>Kim</th><th>Filial</th><th>Hodisa</th><th>Tafsilot</th></tr>
+    ${data.map((x) => `<tr><td>${dt(x.at)}</td><td>${esc(x.who || "tizim")}</td><td>${esc(x.filial || "")}</td>
+      <td><span class="badge ${lv[x.level] || ""}">${esc(x.action)}</span></td>
+      <td><small>${esc(Object.entries(x.details || {}).map(([k, v]) => `${k}: ${typeof v === "object" ? JSON.stringify(v) : v}`).join(" · "))}</small></td></tr>`).join("")}</table>`;
+}
 
 // ---------------- klaviatura ----------------
 document.addEventListener("keydown", (e) => {
