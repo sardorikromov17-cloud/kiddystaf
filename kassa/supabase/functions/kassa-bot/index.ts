@@ -97,6 +97,21 @@ async function onUpdate(u: any) {
   return send(chat, "Ballaringizni ko'rish uchun «🎁 Ballarim» tugmasini bosing.", contactBtn);
 }
 
+// Webhookni ulash. Xavfsizlik: bu bot boshqa funksiyaga (masalan xodimlar "tg-bot"iga) ulangan bo'lsa — tegmaymiz.
+async function setup(sk: string) {
+  const wh = await tg("getWebhookInfo", {});
+  const cur = wh.result?.url ?? "";
+  const meInfo = await tg("getMe", {});
+  if (!meInfo.ok) return { ok: false, description: "Token noto'g'ri: " + (meInfo.description ?? "") };
+  if (cur && !cur.endsWith("/functions/v1/kassa-bot")) {
+    return { ok: false, bot: meInfo.result?.username, description: `Bu bot boshqa joyga ulangan (${cur}). Xodimlar botini buzmaslik uchun ulamadim — kassa uchun YANGI bot oching.` };
+  }
+  const r = await tg("setWebhook", { url: `${URL_}/functions/v1/kassa-bot`, secret_token: await hookSecret(sk),
+    allowed_updates: ["message"], drop_pending_updates: true });
+  await tg("setMyCommands", { commands: [{ command: "start", description: "Boshlash" }, { command: "ball", description: "Ballarim va promo-kodlar" }] });
+  return { ok: r.ok, description: r.description, bot: meInfo.result?.username };
+}
+
 async function flush() {
   const { data: rows } = await db.from("tg_outbox").select("id,chat_id,text").is("sent_at", null).is("error", null).order("id").limit(25);
   let ok = 0;
@@ -125,6 +140,8 @@ Deno.serve(async (req) => {
     const k = req.headers.get("x-sync-key");
     if (k) {
       if (!sk || k !== sk) return json({ error: "forbidden" }, 403);
+      const kb = await req.json().catch(() => ({}));
+      if (kb.action === "setup") return json(await setup(sk));
       return json(await flush());
     }
     // 3) rahbar: setup / status / test
@@ -134,13 +151,7 @@ Deno.serve(async (req) => {
     const { data: me } = await db.from("staff").select("role,active").eq("user_id", u.user.id).maybeSingle();
     if (!me?.active || me.role !== "rahbar") return json({ error: "Faqat rahbar" }, 403);
     const b = await req.json().catch(() => ({}));
-    if (b.action === "setup") {
-      const r = await tg("setWebhook", { url: `${URL_}/functions/v1/kassa-bot`, secret_token: await hookSecret(sk),
-        allowed_updates: ["message"], drop_pending_updates: true });
-      const meInfo = await tg("getMe", {});
-      await tg("setMyCommands", { commands: [{ command: "start", description: "Boshlash" }, { command: "ball", description: "Ballarim va promo-kodlar" }] });
-      return json({ ok: r.ok, description: r.description, bot: meInfo.result?.username });
-    }
+    if (b.action === "setup") return json(await setup(sk));
     if (b.action === "status") {
       const meInfo = await tg("getMe", {}); const wh = await tg("getWebhookInfo", {});
       return json({ bot: meInfo.result?.username, webhook: wh.result?.url, pending: wh.result?.pending_update_count, last_error: wh.result?.last_error_message });
