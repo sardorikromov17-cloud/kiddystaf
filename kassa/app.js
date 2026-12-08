@@ -56,8 +56,68 @@ async function boot() {
   const url = new URL(location.href);
   if (url.searchParams.get("kassa")) localStorage.setItem("kp_register", url.searchParams.get("kassa"));
   const { data } = await sb.auth.getSession();
-  if (!data.session) return show("v-login");
+  if (!data.session) return showLogin();
   await afterLogin();
+}
+
+// ---- shu kompyuterda kirgan xodimlar (PIN bilan tez kirish uchun) ----
+const KNOWN = "kp_known_users";
+const known = () => { try { return JSON.parse(localStorage.getItem(KNOWN) || "[]"); } catch { return []; } };
+function remember(login, name) {
+  const k = known().filter((x) => x.login !== login); k.unshift({ login, name });
+  localStorage.setItem(KNOWN, JSON.stringify(k.slice(0, 12)));
+}
+function showLogin(msg = "") {
+  show("v-login");
+  $("#login-err").textContent = msg;
+  const k = known();
+  $("#pin-box").hidden = !k.length; $("#login-form").hidden = !!k.length; $("#to-pin").hidden = !k.length;
+  $("#pin-pad").hidden = true; $("#known").hidden = false; $("#pin-who").hidden = false;
+  $("#known").innerHTML = k.map((x) => `<button type="button" data-login="${esc(x.login)}">${esc(x.name)}<small>${esc(x.login)}</small></button>`).join("");
+  if (!k.length) $("#login-form").login.focus();
+}
+let pinLogin = "", pinVal = "", pinBusy = false;
+$("#known").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-login]"); if (!b) return;
+  pinLogin = b.dataset.login; pinVal = ""; drawPin();
+  $("#pin-name").textContent = b.firstChild.textContent;
+  $("#known").hidden = true; $("#pin-who").hidden = true; $("#pin-pad").hidden = false; $("#login-err").textContent = "";
+});
+$("#pin-back").onclick = () => showLogin();
+$("#to-pass").onclick = () => { $("#pin-box").hidden = true; $("#login-form").hidden = false; $("#login-form").login.focus(); };
+$("#to-pin").onclick = () => showLogin();
+function drawPin() { $("#pin-dots").innerHTML = Array.from({ length: Math.max(4, pinVal.length) }, (_, i) => `<i class="${i < pinVal.length ? "on" : ""}"></i>`).join(""); }
+function pinKey(k) {
+  if (pinBusy || $("#pin-pad").hidden) return;
+  if (k === "C") pinVal = ""; else if (k === "B") pinVal = pinVal.slice(0, -1);
+  else if (/^\d$/.test(k) && pinVal.length < 6) pinVal += k;
+  drawPin();
+  if (k === "OK" || pinVal.length === 6) submitPin();
+}
+$(".keypad").addEventListener("click", (e) => { const b = e.target.closest("[data-k]"); if (b) pinKey(b.dataset.k); });
+document.addEventListener("keydown", (e) => {
+  if ($("#v-login").hidden || $("#pin-pad").hidden) return;
+  if (/^(\d|Backspace|Enter|Escape)$/.test(e.key)) e.preventDefault();  // fokusdagi tugma ikkinchi marta bosilmasin
+  if (/^\d$/.test(e.key)) pinKey(e.key);
+  else if (e.key === "Backspace") pinKey("B");
+  else if (e.key === "Enter") pinKey("OK");
+  else if (e.key === "Escape") showLogin();
+});
+async function submitPin() {
+  if (pinVal.length < 4) return;
+  pinBusy = true; $("#login-err").textContent = "Tekshirilmoqda…";
+  try {
+    const { data, error } = await sb.functions.invoke("kassa-users", { body: { action: "pin_login", login: pinLogin, pin: pinVal } });
+    if (error) { let m = "PIN noto'g'ri"; try { m = (await error.context.json()).error || m; } catch {} throw new Error(m); }
+    let r = await sb.auth.verifyOtp({ token_hash: data.token_hash, type: "email" });
+    if (r.error) r = await sb.auth.verifyOtp({ token_hash: data.token_hash, type: "magiclink" });
+    if (r.error) throw r.error;
+    $("#login-err").textContent = "";
+    await afterLogin();
+  } catch (err) {
+    $("#login-err").textContent = isNetErr(err) ? "Internet yo'q — PIN bilan kirish uchun internet kerak" : errText(err);
+    pinVal = ""; drawPin();
+  } finally { pinBusy = false; }
 }
 
 $("#login-form").addEventListener("submit", async (e) => {
@@ -68,17 +128,27 @@ $("#login-form").addEventListener("submit", async (e) => {
   const email = login.includes("@") ? login : `${login}@${LOGIN_DOMAIN}`;
   const { error } = await sb.auth.signInWithPassword({ email, password: f.get("password") });
   if (error) return ($("#login-err").textContent = "Login yoki parol noto'g'ri");
+  e.target.reset();
   await afterLogin();
 });
 
 document.addEventListener("click", async (e) => {
-  if (e.target.closest("[data-act=logout]")) { await sb.auth.signOut(); location.reload(); }
+  if (e.target.closest("[data-act=logout]")) { await sb.auth.signOut({ scope: "local" }); location.reload(); }
 });
 
 async function afterLogin() {
   const { data: u } = await sb.auth.getUser();
-  const { data: me, error } = await sb.from("staff").select("user_id,full_name,role,filial_id,active").eq("user_id", u.user.id).maybeSingle();
-  if (error || !me || !me.active) { await sb.auth.signOut(); show("v-login"); $("#login-err").textContent = "Bu foydalanuvchi kassaga kira olmaydi"; return; }
+  if (!u?.user) return showLogin();
+  const { data: me, error } = await sb.from("staff").select("user_id,login,full_name,role,filial_id,active").eq("user_id", u.user.id).maybeSingle();
+  const deny = async (m) => { await sb.auth.signOut({ scope: "local" }); showLogin(m); };
+  if (error || !me || !me.active) return deny("Bu foydalanuvchi kassaga kira olmaydi");
+  const kassaAcc = u.user.user_metadata?.app === "kassa";
+  if (!kassaAcc) {
+    // xodimlar dasturi akkaunti: faqat rahbar bir marta o'ziga kassa akkauntini yaratadi
+    if (me.role !== "rahbar") return deny("Bu akkaunt kassaga kira olmaydi");
+    S.me = me; show("v-setup"); $("#setup-form").full_name.value = me.full_name || ""; return;
+  }
+  remember(me.login, me.full_name);
   S.me = me;
   if (!me.filial_id) { show("v-login"); $("#login-err").textContent = "Xodimga filial biriktirilmagan (rahbar uchun hisobotlar keyingi bosqichda)"; return; }
   const [{ data: fil }, { data: st }, { data: staff }, { data: pt }] = await Promise.all([
@@ -99,6 +169,24 @@ async function afterLogin() {
   $("#open-form").register.value = register();
   show("v-open");
 }
+
+$("#setup-form").addEventListener("submit", async (e) => {
+  e.preventDefault(); const f = e.target; $("#setup-err").textContent = "";
+  try {
+    const r = await usersApi({ action: "create", role: "rahbar", filial_id: S.me.filial_id, full_name: f.full_name.value,
+      login: f.login.value, password: f.password.value, pin: f.pin.value });
+    const login = f.login.value.trim().toLowerCase();
+    remember(login, f.full_name.value);
+    await sb.auth.signOut({ scope: "local" });
+    showLogin(r.detached ? "Kassa akkaunti yaratildi. Endi o'z login yoki PIN'ingiz bilan kiring." : "Yaratildi");
+  } catch (err) { $("#setup-err").textContent = errText(err); }
+});
+$("#nav-pin").onclick = async () => {
+  const p1 = prompt("Yangi PIN-kod (4–6 raqam):"); if (!p1) return;
+  if (!/^\d{4,6}$/.test(p1)) return toast("PIN 4–6 ta raqam bo'lsin", true);
+  if (prompt("PIN'ni yana bir marta kiriting:") !== p1) return toast("PIN'lar mos kelmadi", true);
+  try { await usersApi({ action: "pin", pin: p1 }); toast("PIN saqlandi"); } catch (err) { toast(errText(err), true); }
+};
 
 $("#open-form").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -649,7 +737,7 @@ async function loadAdmin() {
       <td><select data-f="role">${ropt(u.role)}</select></td>
       <td><select data-f="filial_id">${fopt(u.filial_id)}</select></td>
       <td class="row gap">
-        ${u.login && u.login !== "rahbar" ? `<button class="btn" data-pw>Parol</button>` : ""}
+        ${u.login ? `<button class="btn" data-pw>Parol</button><button class="btn" data-pin>PIN</button>` : ""}
         <button class="btn ${u.active ? "" : "primary"}" data-act-toggle="${u.active ? 0 : 1}">${u.active ? "O'chirish" : "Yoqish"}</button></td></tr>`).join("")}</table>`;
 
   const types = (await sb.from("pay_types").select("code,name,active,sort").order("sort")).data || [];
@@ -663,7 +751,7 @@ async function loadAdmin() {
 $("#u-form").addEventListener("submit", async (e) => {
   e.preventDefault(); const f = e.target;
   try {
-    await usersApi({ action: "create", login: f.login.value, password: f.password.value, full_name: f.full_name.value, role: f.role.value, filial_id: f.filial.value || null });
+    await usersApi({ action: "create", login: f.login.value, password: f.password.value, pin: f.pin.value || undefined, full_name: f.full_name.value, role: f.role.value, filial_id: f.filial.value || null });
     f.reset(); toast("Kassa foydalanuvchisi qo'shildi"); loadAdmin();
   } catch (err) { toast(errText(err), true); }
 });
@@ -678,6 +766,9 @@ $("#u-list").addEventListener("click", async (e) => {
     if (e.target.closest("[data-pw]")) {
       const pw = prompt("Yangi parol (kamida 6 belgi):"); if (!pw) return;
       await usersApi({ action: "password", user_id: tr.dataset.u, password: pw }); toast("Parol o'zgartirildi");
+    } else if (e.target.closest("[data-pin]")) {
+      const pin = prompt("Yangi PIN-kod (4–6 raqam):"); if (!pin) return;
+      await usersApi({ action: "pin", user_id: tr.dataset.u, pin }); toast("PIN o'rnatildi");
     } else if (e.target.dataset.actToggle !== undefined) {
       await usersApi({ action: "update", user_id: tr.dataset.u, active: e.target.dataset.actToggle === "1" }); loadAdmin();
     }
@@ -711,4 +802,4 @@ document.addEventListener("keydown", (e) => {
   else if (e.ctrlKey && /^[1-9]$/.test(e.key)) { e.preventDefault(); switchTab(Number(e.key) - 1); }
 });
 
-boot().catch((e) => toast(errText(e), true));
+boot().catch((e) => { toast(errText(e), true); showLogin(); });

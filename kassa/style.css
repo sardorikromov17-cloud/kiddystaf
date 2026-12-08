@@ -133,7 +133,18 @@ input:focus,select:focus{outline:3px solid #FDE68A;border-color:#F59E0B}
 .tbl td{padding:4px 6px;border-top:1px solid var(--line2)}
 .tbl input,.tbl select{width:100%}
 .tbl tr.off td{opacity:.5}
-#u-form{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr 1.4fr auto;gap:8px;align-items:end}
+#u-form{display:grid;grid-template-columns:1.4fr 1fr 1fr .8fr 1fr 1.4fr auto;gap:8px;align-items:end}
 #u-form label,#pt-form label{margin:0}
 @media (max-width:900px){#u-form{grid-template-columns:1fr 1fr}}
 .tab span{white-space:nowrap}
+.known{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.known button{height:64px;border-radius:14px;border:2px solid var(--line2);background:#fff;font-weight:800;cursor:pointer;text-align:left;padding:0 12px}
+.known button small{display:block;color:var(--muted);font-weight:700}
+.known button:hover{border-color:var(--accent)}
+.pin-dots{display:flex;justify-content:center;gap:12px;margin:14px 0;min-height:22px}
+.pin-dots i{width:16px;height:16px;border-radius:50%;background:var(--line2)}
+.pin-dots i.on{background:var(--ink)}
+.keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.keypad button{height:58px;border-radius:14px;border:2px solid var(--line2);background:#fff;font-size:22px;font-weight:900;cursor:pointer}
+.keypad button:active{background:var(--accent)}
+.keypad .ok{grid-column:1/-1;background:var(--accent);border-color:var(--accent);font-size:18px}

@@ -12,13 +12,46 @@
 
 <!-- Kirish -->
 <section id="v-login" class="view center">
-  <form id="login-form" class="card login">
+  <div class="card login">
     <div class="logo">K</div>
     <h1>Kiddy kassa</h1>
-    <label>Login<input name="login" required autocomplete="username" autocapitalize="off" spellcheck="false"></label>
-    <label>Parol<input name="password" type="password" required autocomplete="current-password"></label>
-    <button class="btn primary big" type="submit">Kirish</button>
+    <!-- PIN bilan -->
+    <div id="pin-box" hidden>
+      <p class="muted" id="pin-who">Kim kiradi?</p>
+      <div id="known" class="known"></div>
+      <div id="pin-pad" hidden>
+        <div class="row between"><b id="pin-name"></b><button class="btn link small" type="button" id="pin-back">← boshqa xodim</button></div>
+        <div class="pin-dots" id="pin-dots" aria-live="polite"></div>
+        <div class="keypad">
+          <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="C" aria-label="Tozalash">C</button><button type="button" data-k="0">0</button><button type="button" data-k="B" aria-label="O'chirish">⌫</button>
+          <button type="button" data-k="OK" class="ok">Kirish</button>
+        </div>
+      </div>
+      <button class="btn link" type="button" id="to-pass">Login va parol bilan kirish</button>
+    </div>
+    <!-- Parol bilan -->
+    <form id="login-form">
+      <label>Login<input name="login" required autocomplete="username" autocapitalize="off" spellcheck="false"></label>
+      <label>Parol<input name="password" type="password" required autocomplete="current-password"></label>
+      <button class="btn primary big" type="submit">Kirish</button>
+      <button class="btn link" type="button" id="to-pin" hidden>PIN bilan kirish</button>
+    </form>
     <p class="err" id="login-err"></p>
+  </div>
+</section>
+
+<!-- Birinchi sozlash: kassa rahbar akkaunti -->
+<section id="v-setup" class="view center" hidden>
+  <form id="setup-form" class="card login">
+    <h1>Kassa uchun alohida akkaunt</h1>
+    <p class="muted small" style="display:block">Siz xodimlar dasturi akkaunti bilan kirdingiz. Kassa undan alohida ishlaydi: o'zingizga kassa rahbar akkauntini yarating. Shundan keyin bu email kassaga kira olmaydi.</p>
+    <label>Ism familiya<input name="full_name" required></label>
+    <label>Login<input name="login" required pattern="[a-zA-Z0-9._\-]{3,30}" autocapitalize="off" autocomplete="off" placeholder="masalan: sardor"></label>
+    <label>Parol<input name="password" type="password" minlength="6" required autocomplete="new-password"></label>
+    <label>PIN-kod (4–6 raqam)<input name="pin" inputmode="numeric" pattern="[0-9]{4,6}" required autocomplete="off"></label>
+    <button class="btn primary big">Yaratish</button>
+    <button class="btn link" type="button" data-act="logout">Chiqish</button>
+    <p class="err" id="setup-err"></p>
   </form>
 </section>
 
@@ -45,7 +78,8 @@
     <button data-page="smena" class="nav" title="Smena">Smena</button>
     <button data-page="admin" class="nav" title="Xodimlar va to'lov turlari" hidden>Sozlama</button>
     <div class="grow"></div>
-    <button class="nav" data-act="logout" title="Chiqish">Chiqish</button>
+    <button class="nav" id="nav-pin" title="O'z PIN-kodingizni o'rnatish">PIN</button>
+    <button class="nav" data-act="logout" title="Chiqish (boshqa kassir kirishi uchun)">Chiqish</button>
   </nav>
 
   <!-- KASSA -->
@@ -145,6 +179,7 @@
           <label>Ism familiya<input name="full_name" required></label>
           <label>Login<input name="login" required pattern="[a-zA-Z0-9._\-]{3,30}" autocapitalize="off" autocomplete="off"></label>
           <label>Parol<input name="password" type="password" minlength="6" required autocomplete="new-password"></label>
+          <label>PIN<input name="pin" inputmode="numeric" pattern="[0-9]{4,6}" autocomplete="off" placeholder="4–6 raqam"></label>
           <label>Rol<select name="role"></select></label>
           <label>Filial<select name="filial"></select></label>
           <button class="btn primary">Qo'shish</button>

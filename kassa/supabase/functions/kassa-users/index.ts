@@ -1,13 +1,17 @@
-// Kiddy POS — kassa foydalanuvchilarini boshqarish (faqat rahbar)
-// So'rov: POST, Authorization: Bearer <rahbarning sessiya tokeni>
-//   {action:"create", login, password, full_name, role, filial_id}
-//   {action:"update", user_id, full_name?, role?, filial_id?, active?}
-//   {action:"password", user_id, password}
-// Funksiya sozlamasida "Verify JWT" o'chirilgan: tokenni shu yerning o'zi tekshiradi.
+// Kiddy POS — kassa foydalanuvchilari (xodimlar dasturidan alohida)
+// POST, body.action:
+//   pin_login  {login, pin}                       — sessiyasiz; to'g'ri bo'lsa token_hash qaytaradi
+//   create     {login, password, full_name, role, filial_id, pin?}   — rahbar
+//   update     {user_id, full_name?, role?, filial_id?, active?}     — rahbar
+//   password   {user_id, password}                                    — rahbar
+//   pin        {user_id?, pin}       — rahbar istalgan xodimga, boshqalar faqat o'ziga
+// Kassa akkaunti bo'lmagan rahbar (xodimlar dasturidagi email) faqat bitta ish qila oladi:
+// o'ziga kassa rahbar akkauntini yaratish; shundan keyin u kassadan uziladi.
+// "Verify JWT" o'chirilgan: tokenni shu yerning o'zi tekshiradi.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const LOGIN_DOMAIN = "kassa.kiddytoys.local"; // login -> login@kassa.kiddytoys.local
+const LOGIN_DOMAIN = "kassa.kiddytoys.local";
 const ROLES = ["rahbar", "mudir", "kassir", "omborchi", "sotuvchi"];
 
 function serviceKey(): string {
@@ -31,21 +35,51 @@ const json = (b: unknown, status = 200) =>
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
+    const b = await req.json().catch(() => ({}));
+
+    // ---- PIN bilan kirish (sessiya talab qilinmaydi) ----
+    if (b.action === "pin_login") {
+      if (!/^[0-9]{4,6}$/.test(String(b.pin ?? ""))) return json({ error: "Login yoki PIN noto'g'ri" }, 400);
+      const { data: email, error } = await admin.rpc("kp_pin_login", { p_login: String(b.login ?? ""), p_pin: String(b.pin) });
+      if (error) return json({ error: error.message }, 400);
+      if (!email) return json({ error: "PIN noto'g'ri" }, 400);
+      if (!String(email).endsWith("@" + LOGIN_DOMAIN)) return json({ error: "Bu akkaunt kassaga kira olmaydi" }, 403);
+      const { data: link, error: le } = await admin.auth.admin.generateLink({ type: "magiclink", email });
+      if (le) return json({ error: le.message }, 500);
+      return json({ token_hash: link.properties.hashed_token });
+    }
+
+    // ---- qolganlari: sessiya kerak ----
     const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
     const { data: u, error: ue } = await admin.auth.getUser(token);
     if (ue || !u?.user) return json({ error: "Tizimga kiring" }, 401);
-    const { data: me } = await admin.from("staff").select("role,active").eq("user_id", u.user.id).maybeSingle();
-    if (!me?.active || me.role !== "rahbar") return json({ error: "Faqat rahbar xodim qo'sha oladi" }, 403);
-
-    const b = await req.json();
+    const { data: me } = await admin.from("staff").select("role,active,filial_id").eq("user_id", u.user.id).maybeSingle();
+    if (!me?.active) return json({ error: "Ruxsat yo'q" }, 403);
+    const isKassaAcc = u.user.user_metadata?.app === "kassa";
+    const isRahbar = me.role === "rahbar";
     const audit = (action: string, details: unknown) =>
-      admin.from("audit_log").insert({ user_id: u.user.id, action, level: "orta", details });
+      admin.from("audit_log").insert({ user_id: u.user.id, filial_id: me.filial_id, action, level: "orta", details });
+
+    // o'z PIN'ini o'rnatish — har qanday kassa xodimi
+    if (b.action === "pin" && (!b.user_id || b.user_id === u.user.id)) {
+      if (!isKassaAcc) return json({ error: "Avval kassa akkauntini yarating" }, 403);
+      const { error } = await admin.rpc("kp_pin_set", { p_user: u.user.id, p_pin: String(b.pin ?? "") });
+      if (error) return json({ error: error.message }, 400);
+      await audit("PIN o'rnatildi", { o_zi: true });
+      return json({ ok: true });
+    }
+
+    if (!isRahbar) return json({ error: "Faqat rahbar" }, 403);
+    // xodimlar dasturidagi akkaunt bilan kirgan rahbar faqat kassa rahbarini yarata oladi
+    if (!isKassaAcc && !(b.action === "create" && b.role === "rahbar"))
+      return json({ error: "Avval o'zingizga kassa rahbar akkauntini yarating" }, 403);
 
     if (b.action === "create") {
       const login = String(b.login ?? "").trim().toLowerCase();
       if (!/^[a-z0-9._-]{3,30}$/.test(login)) return json({ error: "Login: 3–30 ta lotin harf/raqam" }, 400);
       if (String(b.password ?? "").length < 6) return json({ error: "Parol kamida 6 belgi" }, 400);
       if (!ROLES.includes(b.role)) return json({ error: "Rol noto'g'ri" }, 400);
+      if (b.pin && !/^[0-9]{4,6}$/.test(String(b.pin))) return json({ error: "PIN 4–6 ta raqam bo'lsin" }, 400);
       const { data: exists } = await admin.from("staff").select("user_id").eq("login", login).maybeSingle();
       if (exists) return json({ error: "Bu login band" }, 400);
       const { data: cu, error: ce } = await admin.auth.admin.createUser({
@@ -58,7 +92,13 @@ Deno.serve(async (req) => {
         filial_id: b.filial_id ? Number(b.filial_id) : null,
       });
       if (se) { await admin.auth.admin.deleteUser(cu.user.id); return json({ error: se.message }, 400); }
+      if (b.pin) await admin.rpc("kp_pin_set", { p_user: cu.user.id, p_pin: String(b.pin) });
       await audit("Kassa xodimi qo'shildi", { login, rol: b.role, filial: b.filial_id });
+      if (!isKassaAcc) {
+        // xodimlar dasturi akkaunti kassadan butunlay uziladi
+        await admin.from("staff").delete().eq("user_id", u.user.id);
+        return json({ ok: true, detached: true });
+      }
       return json({ ok: true, user_id: cu.user.id });
     }
 
@@ -76,10 +116,16 @@ Deno.serve(async (req) => {
       return json({ ok: true });
     }
 
-    if (b.action === "password") {
-      if (String(b.password ?? "").length < 6) return json({ error: "Parol kamida 6 belgi" }, 400);
+    if (b.action === "password" || b.action === "pin") {
       const { data: st } = await admin.from("staff").select("login").eq("user_id", b.user_id).maybeSingle();
-      if (!st?.login || st.login === "rahbar") return json({ error: "Bu foydalanuvchi paroli bu yerda o'zgartirilmaydi" }, 400);
+      if (!st?.login) return json({ error: "Xodim topilmadi" }, 400);
+      if (b.action === "pin") {
+        const { error } = await admin.rpc("kp_pin_set", { p_user: b.user_id, p_pin: String(b.pin ?? "") });
+        if (error) return json({ error: error.message }, 400);
+        await audit("Xodim PIN'i o'rnatildi", { login: st.login });
+        return json({ ok: true });
+      }
+      if (String(b.password ?? "").length < 6) return json({ error: "Parol kamida 6 belgi" }, 400);
       const { error } = await admin.auth.admin.updateUserById(b.user_id, { password: b.password });
       if (error) return json({ error: error.message }, 400);
       await audit("Kassa xodimi paroli o'zgartirildi", { login: st.login });
