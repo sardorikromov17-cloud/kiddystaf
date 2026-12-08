@@ -313,15 +313,19 @@ function search(q) {
 }
 
 const PH_ICON = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg>`;
+const AV = [["#EEF0F8", "#4A57A0"], ["#FDEDED", "#C93838"], ["#FEF2E6", "#C4650F"], ["#EFF7E8", "#5A8F33"]];
+const initials = (s) => { const w = String(s || "?").replace(/[^\p{L}\p{N} ]/gu, " ").trim().split(/\s+/).filter(Boolean); const l = w.filter((x) => /^\p{L}/u.test(x)); const u = l.length ? l : w; return ((u[0] || "?")[0] + (u[1] ? u[1][0] : (u[0] || "")[1] || "")).toUpperCase(); };
 function renderGrid(q) {
   const items = search(q);
-  $("#grid").innerHTML = items.length ? items.map((p) => `
-    <button class="prod ${p.price == null ? "noprice" : ""}" data-id="${p.id}">
-      <div class="ph" ${p.photo_url ? `style="background-image:url('${esc(p.photo_url)}')"` : ""}>${p.photo_url ? "" : PH_ICON}</div>
-      <div class="nm">${esc(p.name)}</div>
-      <div class="pr"><span>${p.price == null ? "narx yo'q" : fmt(p.price)}</span>
-      <span class="st ${p.qty <= 3 ? "low" : ""}">${fmt(p.qty)} ${esc(p.unit || "dn")}${p.shelf ? " · " + esc(p.shelf) : ""}</span></div>
-    </button>`).join("") : `<p class="muted">Topilmadi</p>`;
+  $("#grid").innerHTML = items.length ? items.map((p) => {
+    const [bg, fg] = AV[p.id % AV.length];
+    const st = p.qty <= 0 ? `<span class="tag out">Tugagan</span>` : `<span class="tag ${p.qty <= 3 ? "low" : ""}">${fmt(p.qty)} ${esc(p.unit || "dn")}</span>`;
+    return `<button class="prod ${p.price == null ? "noprice" : ""} ${p.qty <= 0 ? "zero" : ""}" data-id="${p.id}">
+      <div class="th" ${p.photo_url ? `style="background-image:url('${esc(p.photo_url)}')"` : `style="background:${bg};color:${fg}"`}>${p.photo_url ? "" : esc(initials(p.name))}</div>
+      <div class="pb"><div class="nm">${esc(p.name)}</div>
+      <div class="pr"><b>${p.price == null ? "narx yo'q" : fmt(p.price)}</b>${st}</div>
+      ${p.shelf ? `<div class="sh">Javon ${esc(p.shelf)}</div>` : ""}</div>
+    </button>`; }).join("") : `<div class="empty"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><p>Hech narsa topilmadi</p></div>`;
 }
 $("#grid").addEventListener("click", (e) => {
   const b = e.target.closest(".prod"); if (!b) return;
@@ -434,11 +438,12 @@ function renderCart() {
       <div class="qty"><button data-d="-1" aria-label="Kamaytirish">−</button><input value="${it.qty}" inputmode="numeric" aria-label="Soni"><button data-d="1" aria-label="Ko'paytirish">+</button></div>
       <div class="sum">${fmt(p.price * it.qty)}</div>
       <button class="del" data-del aria-label="O'chirish">×</button></div>`;
-  }).join("") || `<p class="muted" style="padding:12px 0">Tovarni skanerlang yoki qidiring</p>`;
+  }).join("") || `<div class="empty"><svg viewBox="0 0 24 24"><path d="M3 5v14M7 5v14M11 5v14M14 5v14M18 5v14M21 5v14"/></svg><p>Chek bo'sh</p><small>Tovarni skanerlang yoki chapdan tanlang</small></div>`;
   const tt = tabTotals(t);
   $("#t-sub").textContent = fmt(tt.sub);
   $("#t-disc").textContent = tt.disc ? "−" + fmt(tt.disc) : "0";
   $("#t-total").textContent = fmt(tt.total) + " so'm";
+  $("#pay-sum").textContent = tt.total ? fmt(tt.total) + " so'm" : "";
   const r = S.shift?.usd_rate;
   $("#t-usd").textContent = r && tt.total ? `≈ $${(tt.total / r).toFixed(2)}` : "";
   $("#seller").value = t.seller_id || "";
