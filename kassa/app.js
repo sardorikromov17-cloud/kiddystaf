@@ -207,7 +207,7 @@ async function startApp() {
   $$(".nav[data-page]").forEach((b) => {
     const p = b.dataset.page;
     b.hidden = (p === "kirim" && !can("rahbar", "mudir", "omborchi")) || (p === "admin" && !can("rahbar", "mudir"))
-      || (p !== "kirim" && can("omborchi"));
+      || (!["kirim", "ombor"].includes(p) && can("omborchi"));
     b.onclick = () => goPage(p);
   });
   if (!can("omborchi")) {
@@ -228,6 +228,7 @@ function goPage(p) {
   if (p === "savdo") { initDates("#sv-f"); loadSales(); }
   if (p === "qaytar") { initDates("#qt-f"); }
   if (p === "kassa") setTimeout(() => $("#q").focus(), 0);
+  window.KP?.pageHooks?.[p]?.();
 }
 
 function renderPills() {
@@ -271,7 +272,7 @@ function indexCatalog(cat) {
   for (const p of cat.products) S.products.set(p.id, { ...p, price: null, qty: 0, shelf: null });
   for (const b of cat.barcodes) S.byBarcode.set(b.barcode, b.product_id);
   for (const pr of cat.prices) { const p = S.products.get(pr.product_id); if (p) p.price = Number(pr.price); }
-  for (const s of cat.stock) { const p = S.products.get(s.product_id); if (p) { p.qty = Number(s.qty); p.shelf = s.shelf; } }
+  for (const s of cat.stock) { const p = S.products.get(s.product_id); if (p) { p.qty = Number(s.qty) - Number(s.reserved || 0); p.shelf = s.shelf; } }
   S.list = [...S.products.values()].filter((p) => p.active !== false);
   S.list.forEach((p) => (p._q = (p.name + " " + (p.sku || "")).toLowerCase()));
 }
@@ -287,7 +288,7 @@ async function loadCatalog() {
       fetchAll("products", "id,name,sku,unit,photo_url,category_name,active,warranty_months"),
       fetchAll("product_barcodes", "barcode,product_id"),
       fetchAll("store_prices", "product_id,price", (q) => q.eq("filial_id", f)),
-      fetchAll("stock", "product_id,qty,shelf", (q) => q.eq("filial_id", f)),
+      fetchAll("stock", "product_id,qty,reserved,shelf", (q) => q.eq("filial_id", f)),
     ]);
     const cat = { products, barcodes, prices, stock, at: Date.now() };
     indexCatalog(cat); await idbSet(key, cat);
@@ -357,7 +358,9 @@ function tabTotals(t) {
   let sub = 0;
   for (const it of t.items) { const p = S.products.get(it.product_id); sub += (p?.price || 0) * it.qty; }
   const disc = Math.min(t.discount || 0, sub);
-  return { sub, disc, total: sub - disc };
+  const base = sub - disc;
+  const promo = !t.promo ? 0 : t.promo.kind === "percent" ? Math.round(base * Math.min(t.promo.value, 100) / 100) : Math.min(t.promo.value, base);
+  return { sub, disc, promo, total: base - promo, avans: t.reservation ? Math.min(t.reservation.prepaid, base - promo) : 0 };
 }
 
 function renderTabs() {
@@ -435,7 +438,11 @@ function renderCart() {
   $("#t-usd").textContent = r && tt.total ? `≈ $${(tt.total / r).toFixed(2)}` : "";
   $("#seller").value = t.seller_id || "";
   $("#cust-phone").value = t.customer?.phone || "";
-  $("#cust-box").innerHTML = t.customer ? `<div class="cust"><span>${esc(t.customer.full_name)} · ${fmt(t.customer.points)} ball${Number(t.customer.debt) ? " · qarz " + fmt(t.customer.debt) : ""}</span><button class="btn link" id="cust-x">×</button></div>` : "";
+  $("#cust-box").innerHTML = t.customer ? `<div class="cust"><span>${esc(t.customer.full_name)}${t.customer.level ? ` <span class="badge">${esc(t.customer.level)}</span>` : ""} · ${fmt(t.customer.points)} ball${Number(t.customer.debt) ? " · qarz " + fmt(t.customer.debt) : ""}</span><button class="btn link" id="cust-x">×</button></div>` : "";
+  $("#t-promo-row").hidden = !t.promo; $("#t-promo-l").textContent = t.promo ? "Promo " + t.promo.code : "";
+  $("#t-promo").textContent = tt.promo ? "−" + fmt(tt.promo) : "0";
+  $("#t-avans-row").hidden = !t.reservation; $("#t-avans-l").textContent = t.reservation ? `Bron #${t.reservation.id} avansi` : "";
+  $("#t-avans").textContent = tt.avans ? "−" + fmt(tt.avans) : "0";
   $("#btn-pay").disabled = !t.items.length;
   $("#btn-debt").textContent = t.customer && Number(t.customer.debt) > 0 ? `Qarzni to'lash (${fmt(t.customer.debt)})` : "Mijoz qarzini to'lash";
 }
@@ -495,7 +502,7 @@ async function findCustomer() {
     if (r.error) return toast(errText(r.error), true);
     c = r.data;
   }
-  cur().customer = { id: c.id, full_name: c.full_name, phone: c.phone, points: c.points, debt: c.debt };
+  cur().customer = { id: c.id, full_name: c.full_name, phone: c.phone, points: c.points, debt: c.debt, level: c.level };
   saveTabs(); renderCart(); renderTabs(); qEl.focus();
 }
 
@@ -555,12 +562,14 @@ function calcPay() {
   const typedSum = typed.reduce((a, x) => a + x.amount_uzs, 0);
   const ball = Math.min(n("ball"), t.customer?.points || 0), nasiya = n("nasiya");
   const usdGiven = n("usd"), naqdGiven = n("naqd");
-  const rem = total - typedSum - ball - nasiya;
+  const avans = tabTotals(t).avans;
+  const rem = total - avans - typedSum - ball - nasiya;
   const usdVal = Math.round(usdGiven * rate);
   const usdAmt = Math.max(0, Math.min(usdVal, rem));
   const naqdAmt = Math.max(0, rem - usdAmt);
   const left = rem - usdVal - naqdGiven;
   const pays = [];
+  if (avans) pays.push({ method: "avans", amount_uzs: avans });
   pays.push(...typed);
   if (ball) pays.push({ method: "ball", amount_uzs: ball });
   if (nasiya) pays.push({ method: "nasiya", amount_uzs: nasiya });
@@ -581,17 +590,20 @@ pf.addEventListener("submit", async (e) => {
   const t = cur();
   const payload = {
     client_uuid: t.uuid, shift_id: S.shift.id, customer_id: t.customer?.id ?? null, seller_id: t.seller_id || null,
-    discount: tabTotals(t).disc, points_used: c.ball,
+    discount: tabTotals(t).disc, points_used: c.ball, promo_code: t.promo?.code ?? null, reservation_id: t.reservation?.id ?? null,
     items: t.items.map((i) => ({ product_id: i.product_id, qty: i.qty })), payments: c.pays,
   };
   $("#pay-ok").disabled = true;
-  const snapshot = { ...t, items: t.items.map((i) => ({ ...i, name: S.products.get(i.product_id)?.name, price: S.products.get(i.product_id)?.price })) };
+  const tt0 = tabTotals(t);
+  const snapshot = { ...t, promo_disc: tt0.promo, items: t.items.map((i) => ({ ...i, name: S.products.get(i.product_id)?.name, price: S.products.get(i.product_id)?.price, warranty: S.products.get(i.product_id)?.warranty_months })) };
   try {
     const { data, error } = await sb.rpc("sell", { p: payload });
     if (error) throw error;
-    finishSale(snapshot, c, data?.id, data?.points_added);
+    finishSale(snapshot, c, data?.id, data?.points_added, data?.rate_token);
   } catch (err) {
-    if (isNetErr(err)) {
+    if (isNetErr(err) && (payload.promo_code || payload.reservation_id)) {
+      $("#pay-err").textContent = "Internet yo'q: promo-kod va bron bilan sotish uchun internet kerak"; $("#pay-ok").disabled = false;
+    } else if (isNetErr(err)) {
       enqueue(payload); finishSale(snapshot, c, null, 0);
       toast("Internet yo'q — chek navbatga qo'yildi, keyin avtomatik yuboriladi");
     } else {
@@ -600,10 +612,10 @@ pf.addEventListener("submit", async (e) => {
   }
 });
 
-function finishSale(t, c, id, pts) {
+function finishSale(t, c, id, pts, token) {
   dlg.close();
   for (const it of t.items) { const p = S.products.get(it.product_id); if (p) p.qty -= it.qty; }
-  if ($("#pay-print").checked) printReceipt(t, c, id, pts);
+  if ($("#pay-print").checked) printReceipt(t, c, id, pts, { token });
   closeTab(); renderGrid(qEl.value); qEl.focus();
   toast(c.change ? `Sotildi. Qaytim: ${fmt(c.change)} so'm` : "Sotildi");
 }
@@ -631,6 +643,7 @@ async function flushQueue() {
 
 // ---------------- chek ----------------
 function printReceipt(t, c, id, pts, opt = {}) {
+  if (window.KP?.printReceipt) return window.KP.printReceipt(t, c, id, pts, opt);
   const tt = { sub: t.items.reduce((s, i) => s + i.price * i.qty, 0), disc: t.discount || 0 };
   const total = tt.sub - Math.min(tt.disc, tt.sub);
   $("#print-area").innerHTML = `
@@ -1069,7 +1082,7 @@ let ADMIN_TAB = "hisobot";
 $("#ad-seg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) adminTab(b.dataset.v); });
 function adminTab(v) {
   $$("#ad-seg .rahbar-only").forEach((b) => (b.hidden = !can("rahbar")));
-  if (!can("rahbar") && ["xodim", "tolov", "sozlama"].includes(v)) v = "hisobot";
+  if (!can("rahbar") && ["xodim", "tolov", "sozlama", "promo", "shablon", "telegram"].includes(v)) v = "hisobot";
   ADMIN_TAB = v;
   $$("#ad-seg button").forEach((b) => b.classList.toggle("on", b.dataset.v === v));
   $$(".ad").forEach((s) => (s.hidden = s.id !== "ad-" + v));
@@ -1078,6 +1091,7 @@ function adminTab(v) {
   if (v === "xodim" || v === "tolov") loadAdmin();
   if (v === "sozlama") loadSettings();
   if (v === "jurnal") loadAudit();
+  window.KP?.adminHooks?.[v]?.();
 }
 $("#rp-f").addEventListener("submit", (e) => { e.preventDefault(); loadReport(); });
 $("#rp-f").addEventListener("click", (e) => {
@@ -1158,6 +1172,11 @@ async function loadAudit() {
       <td><span class="badge ${lv[x.level] || ""}">${esc(x.action)}</span></td>
       <td><small>${esc(Object.entries(x.details || {}).map(([k, v]) => `${k}: ${typeof v === "object" ? JSON.stringify(v) : v}`).join(" · "))}</small></td></tr>`).join("")}</table>`;
 }
+
+// app2.js (ombor, mijozlar, tahlil, shablon) uchun ichki funksiyalar
+window.KP = Object.assign(window.KP || {}, { S, sb, $, $$, esc, fmt, toast, errText, uuid, can, cur, saveTabs, renderCart, renderTabs, newTab,
+  tabTotals, typeName, activeTypes, moneyMethods, openD2, d2, todayStr, ensureFilials, initDates, fval, dt, needShift, printSlip, search,
+  closeTab, goPage, addToCart, loadCatalog, openReceipt, openDebt, switchTab, MAX_TABS, renderGrid: () => renderGrid(qEl.value), getFilials: () => FILIALS });
 
 // ---------------- klaviatura ----------------
 document.addEventListener("keydown", (e) => {

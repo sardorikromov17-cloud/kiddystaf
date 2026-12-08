@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kiddy Toys — xizmatni baholang</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+<style>
+  :root{--ink:#1F2430;--muted:#4B5563;--accent:#FBBF24;--bg:#F6F4EF}
+  *{box-sizing:border-box} body{margin:0;min-height:100vh;background:var(--bg);font-family:Nunito,system-ui,sans-serif;color:var(--ink);display:flex;align-items:center;justify-content:center;padding:16px}
+  .card{background:#fff;border-radius:24px;padding:24px;width:min(420px,100%);text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.06)}
+  .logo{width:56px;height:56px;margin:0 auto 10px;border-radius:16px;background:conic-gradient(#EF4444 0 25%,#F59E0B 0 50%,#22C55E 0 75%,#3B82F6 0);color:#fff;font-weight:900;font-size:28px;display:flex;align-items:center;justify-content:center}
+  h1{font-size:22px;margin:0 0 4px} p{color:var(--muted);font-weight:700;margin:6px 0}
+  .stars{display:flex;justify-content:center;gap:6px;margin:18px 0}
+  .stars button{font-size:42px;background:none;border:0;cursor:pointer;filter:grayscale(1);opacity:.45;transition:.1s;padding:0 2px}
+  .stars button.on{filter:none;opacity:1;transform:scale(1.08)}
+  textarea{width:100%;border:2px solid #E7E3DA;border-radius:14px;padding:10px;font:inherit;min-height:80px}
+  .btn{width:100%;height:52px;border:0;border-radius:14px;background:var(--accent);font:inherit;font-weight:900;font-size:17px;margin-top:12px;cursor:pointer}
+  .btn:disabled{opacity:.5}
+  .err{color:#B91C1C;font-weight:800}
+</style>
+</head>
+<body>
+<div class="card" id="box">
+  <div class="logo">K</div>
+  <h1>Xizmatimizni baholang</h1>
+  <p id="info">Yuklanmoqda…</p>
+  <div id="form" hidden>
+    <div class="stars" id="stars">
+      <button data-s="1" aria-label="1 yulduz">⭐</button><button data-s="2" aria-label="2 yulduz">⭐</button><button data-s="3" aria-label="3 yulduz">⭐</button><button data-s="4" aria-label="4 yulduz">⭐</button><button data-s="5" aria-label="5 yulduz">⭐</button>
+    </div>
+    <textarea id="txt" placeholder="Izoh (ixtiyoriy): nima yoqdi, nimani yaxshilaylik?"></textarea>
+    <button class="btn" id="send" disabled>Yuborish</button>
+  </div>
+  <p class="err" id="err"></p>
+</div>
+<script type="module">
+  import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+  import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false } });
+  const q = new URLSearchParams(location.search); const id = Number(q.get("r")), token = q.get("t") || "";
+  const $ = (s) => document.querySelector(s); let stars = 0;
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const { data, error } = await sb.rpc("receipt_public", { p_id: id, p_token: token });
+  if (error || !data) { $("#info").textContent = "Chek topilmadi."; }
+  else if (data.rated) { $("#info").textContent = "Bu xarid bo'yicha baho berilgan. Rahmat! 💛"; }
+  else {
+    $("#info").innerHTML = `${esc(data.filial)} · chek #${data.id}<br>Sizga <b>${esc(data.seller || "xodimimiz")}</b> xizmat ko'rsatdi`;
+    $("#form").hidden = false;
+  }
+  $("#stars").onclick = (e) => { const b = e.target.closest("[data-s]"); if (!b) return; stars = Number(b.dataset.s);
+    document.querySelectorAll("#stars button").forEach((x) => x.classList.toggle("on", Number(x.dataset.s) <= stars)); $("#send").disabled = false; };
+  $("#send").onclick = async () => {
+    $("#send").disabled = true;
+    const { error } = await sb.rpc("rate_receipt", { p_id: id, p_token: token, p_stars: stars, p_comment: $("#txt").value });
+    if (error) { $("#err").textContent = error.message; $("#send").disabled = false; return; }
+    $("#box").innerHTML = `<div class="logo">K</div><h1>Rahmat! 💛</h1><p>Fikringiz biz uchun muhim. Kiddy Toys'ga yana keling!</p>`;
+  };
+</script>
+</body>
+</html>

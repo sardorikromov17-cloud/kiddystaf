@@ -75,7 +75,9 @@
     <div class="logo">K</div>
     <button data-page="kassa" class="nav on" title="Kassa">Kassa</button>
     <button data-page="kirim" class="nav" title="iBox kirimlari">Kirim</button>
+    <button data-page="mijoz" class="nav" title="Mijozlar, bron, tug'ilgan kunlar">Mijozlar</button>
     <button data-page="savdo" class="nav" title="Barcha savdolar">Savdolar</button>
+    <button data-page="ombor" class="nav" title="Qoldiq, inventarizatsiya, ko'chirish, hisobdan chiqarish, yorliqlar">Ombor</button>
     <button data-page="qaytar" class="nav" title="Tovar qaytarish">Qaytarish</button>
     <button data-page="smena" class="nav" title="Smena">Smena</button>
     <button data-page="admin" class="nav" title="Admin panel" hidden>Admin</button>
@@ -119,11 +121,15 @@
       <div id="cart" class="cart"></div>
       <div class="row gap">
         <button class="btn soft grow" id="btn-discount">% Chegirma</button>
+        <button class="btn soft grow" id="btn-promo">🎟 Promo-kod</button>
+        <button class="btn soft grow" id="btn-bron" title="Tovarni mijozga ajratib qo'yish (avans bilan)">📌 Bron</button>
         <button class="btn soft grow" id="btn-clear">Tozalash</button>
       </div>
       <div class="totals">
         <div class="row between"><span>Oraliq summa</span><span id="t-sub">0</span></div>
         <div class="row between green"><span>Chegirma</span><span id="t-disc">0</span></div>
+        <div class="row between green" id="t-promo-row" hidden><span id="t-promo-l"></span><span><span id="t-promo">0</span> <button class="btn link small" id="promo-x" type="button" style="height:auto;padding:0">×</button></span></div>
+        <div class="row between" id="t-avans-row" hidden><span id="t-avans-l"></span><span id="t-avans">0</span></div>
         <div class="row between big"><span>Jami</span><span id="t-total">0</span></div>
         <div class="row end usd" id="t-usd"></div>
       </div>
@@ -212,6 +218,47 @@
     </div>
   </main>
 
+  <!-- MIJOZLAR -->
+  <main id="p-mijoz" class="page" hidden>
+    <div class="pad">
+      <div class="row between wrap gap"><h1>Mijozlar</h1>
+        <div class="seg" id="mj-seg"><button data-v="list" class="on">Ro'yxat</button><button data-v="bron">Bronlar</button><button data-v="tkun">Tug'ilgan kunlar</button></div></div>
+      <section id="mj-list-s" class="ad">
+        <div class="row gap wrap end"><label class="grow">Qidiruv<input id="mj-q" placeholder="ism yoki telefon"></label>
+          <button class="btn primary" id="mj-new">+ Yangi mijoz</button><button class="btn" id="mj-xls">⬇ Excel</button></div>
+        <div class="card" id="mj-list"></div>
+      </section>
+      <section id="mj-bron-s" class="ad" hidden><div class="card" id="mj-bron"></div></section>
+      <section id="mj-tkun-s" class="ad" hidden><div class="card" id="mj-tkun"></div></section>
+    </div>
+  </main>
+
+  <!-- OMBOR -->
+  <main id="p-ombor" class="page" hidden>
+    <div class="pad">
+      <div class="row between wrap gap"><h1>Ombor</h1>
+        <div class="seg" id="om-seg"><button data-v="qoldiq" class="on">Qoldiq</button><button data-v="inv">Inventarizatsiya</button>
+          <button data-v="kochir">Ko'chirish</button><button data-v="chiqim">Hisobdan chiqarish</button><button data-v="yorliq">Narx yorliqlari</button></div></div>
+      <section id="om-qoldiq" class="ad">
+        <div class="row gap wrap end"><label class="grow">Qidiruv<input id="om-q" placeholder="nomi, artikul yoki shtrix-kod"></label>
+          <label class="row gap small"><input type="checkbox" id="om-only"> Faqat bor tovarlar</label><button class="btn" id="om-xls">⬇ Excel</button></div>
+        <div class="card" id="om-list"></div>
+      </section>
+      <section id="om-inv" class="ad" hidden></section>
+      <section id="om-kochir" class="ad" hidden></section>
+      <section id="om-chiqim" class="ad" hidden></section>
+      <section id="om-yorliq" class="ad" hidden>
+        <div class="card">
+          <div class="row gap wrap end"><label class="grow">Tovar qo'shish (skaner yoki nom)<input id="yl-q" autocomplete="off"></label>
+            <label>O'lcham<select id="yl-size"><option value="58x40">58×40 mm</option><option value="40x30">40×30 mm</option><option value="A4">A4 (3×8)</option></select></label>
+            <button class="btn" id="yl-low">Narxi o'zgarganlar (7 kun)</button><button class="btn primary" id="yl-print">Chop etish</button></div>
+          <div id="yl-sugg" class="row gap wrap"></div>
+          <table class="tbl" id="yl-items"></table>
+        </div>
+      </section>
+    </div>
+  </main>
+
   <!-- ADMIN PANEL -->
   <main id="p-admin" class="page" hidden>
     <div class="pad">
@@ -219,6 +266,8 @@
         <div class="seg" id="ad-seg">
           <button data-v="hisobot" class="on">Hisobot</button><button data-v="qarz">Qarzdorlar</button>
           <button data-v="xodim" class="rahbar-only">Xodimlar</button><button data-v="tolov" class="rahbar-only">To'lov turlari</button>
+          <button data-v="tahlil">Tahlil</button><button data-v="promo" class="rahbar-only">Promo-kodlar</button>
+          <button data-v="shablon" class="rahbar-only">Chek shabloni</button><button data-v="telegram" class="rahbar-only">Telegram</button>
           <button data-v="sozlama" class="rahbar-only">Sozlamalar</button><button data-v="jurnal">Jurnal</button>
         </div></div>
 
@@ -279,6 +328,85 @@
       </section>
 
       <section id="ad-jurnal" class="ad" hidden><div class="card" id="au-list"></div></section>
+
+      <section id="ad-tahlil" class="ad" hidden>
+        <div class="row between wrap gap">
+          <div class="seg" id="th-seg"><button data-v="kam" class="on">Kam qolgan / buyurtma</button><button data-v="olik">Sotilmay yotgan</button>
+            <button data-v="abc">ABC tahlil</button><button data-v="kamomad">Kassa kamomadi</button><button data-v="baho">Mijoz baholari</button></div>
+          <form id="th-f" class="row gap wrap end">
+            <label class="th-date">Dan<input type="date" name="from"></label><label class="th-date">Gacha<input type="date" name="to"></label>
+            <label class="fil-only">Filial<select name="filial"></select></label>
+            <button class="btn primary">Ko'rsatish</button><button type="button" class="btn" id="th-xls">⬇ Excel</button>
+          </form>
+        </div>
+        <div class="card" id="th-out"></div>
+      </section>
+
+      <section id="ad-promo" class="ad" hidden>
+        <form id="pr-form" class="card row gap wrap end">
+          <label>Kod (bo'sh — avtomatik)<input name="code" placeholder="BAYRAM25" style="text-transform:uppercase"></label>
+          <label>Turi<select name="kind"><option value="sum">Summa, so'm</option><option value="percent">Foiz, %</option></select></label>
+          <label>Qiymati<input name="value" type="number" min="1" required></label>
+          <label>Minimal xarid<input name="min_sum" type="number" min="0" value="0"></label>
+          <label>Necha marta<input name="max_uses" type="number" min="1" value="1"></label>
+          <label>Amal qilish, kun<input name="valid_days" type="number" min="1" value="30"></label>
+          <label class="grow">Izoh<input name="note"></label>
+          <button class="btn primary">Yaratish</button>
+        </form>
+        <div class="card" id="pr-list"></div>
+      </section>
+
+      <section id="ad-shablon" class="ad" hidden>
+        <div class="grid2">
+          <form id="tp-form" class="card st">
+            <h2>Mijoz cheki</h2>
+            <label>Logo (oq-qora yaxshi chiqadi)<input type="file" name="logo" accept="image/*"></label>
+            <div class="row gap"><img id="tp-logo" alt="" style="max-height:60px"><button type="button" class="btn link" id="tp-logo-x">olib tashlash</button></div>
+            <label>Orqa fon rasmi (xira chiqadi)<input type="file" name="bg" accept="image/*"></label>
+            <div class="row gap"><img id="tp-bg" alt="" style="max-height:60px"><button type="button" class="btn link" id="tp-bg-x">olib tashlash</button></div>
+            <label>Fon xiraligi<input type="range" name="bg_opacity" min="0.03" max="0.3" step="0.01"></label>
+            <label>Yuqoridagi matn<textarea name="header" rows="2"></textarea></label>
+            <label>Pastdagi matn<textarea name="footer" rows="3"></textarea></label>
+            <label class="row gap small"><input type="checkbox" name="rate_qr"> Sotuvchini baholash QR-kodi</label>
+            <h2>Ijtimoiy tarmoqlar QR</h2>
+            <div id="tp-qr"></div>
+            <button type="button" class="btn" id="tp-qr-add">+ QR qo'shish</button>
+            <button class="btn primary">Saqlash</button>
+          </form>
+          <div class="card"><h2>Ko'rinishi</h2><div id="tp-preview" class="rcpt-prev"></div>
+            <button type="button" class="btn" id="tp-test">Sinov chek chop etish</button></div>
+        </div>
+      </section>
+
+      <section id="ad-telegram" class="ad" hidden>
+        <div class="card st">
+          <h2>Telegram bot</h2>
+          <ol class="small">
+            <li>Telegram'da <b>@BotFather</b> → /newbot → nom bering (masalan «Kiddy Toys»). U bergan tokenni Supabase → Edge Functions → Secrets'ga <code>TELEGRAM_BOT_TOKEN</code> nomi bilan o'zingiz qo'shing.</li>
+            <li>Pastdagi «Botni ulash» tugmasini bosing.</li>
+            <li>«Rahbar kodi» oling va botga <code>/admin KOD</code> deb yozing — xabarlar sizga kela boshlaydi.</li>
+            <li>Mijozlar botga raqamini yuborsa — kartasi ulanadi: ballar, promo-kodlar, bolasining tug'ilgan kuni sovg'asi.</li>
+          </ol>
+          <div class="row gap wrap"><button class="btn primary" id="tg-setup">Botni ulash</button><button class="btn" id="tg-status">Holatini tekshirish</button>
+            <button class="btn" id="tg-code">Rahbar kodi</button><button class="btn" id="tg-test">Sinov xabari</button></div>
+          <div id="tg-out" class="muted"></div>
+          <h2>Xabarni kim oladi</h2><div id="tg-admins"></div>
+          <h2>Qaysi xabarlar</h2>
+          <form id="tg-form" class="col gap">
+            <label class="row gap small"><input type="checkbox" name="alerts"> Shubhali harakatlar (katta chegirma, qaytarish, kamomad, hisobdan chiqarish, past baho)</label>
+            <label class="row gap small"><input type="checkbox" name="smena"> Smena yopilganda hisobot</label>
+            <label class="row gap small"><input type="checkbox" name="low_stock"> Kam qolgan tovarlar (har kuni 09:00)</label>
+            <label class="row gap small"><input type="checkbox" name="daily"> Kechagi savdo (har kuni 09:00)</label>
+            <button class="btn primary">Saqlash</button>
+          </form>
+        </div>
+        <div class="card st">
+          <h2>Kiddy TV bilan bog'lash</h2>
+          <p class="small muted">Kiddy TV boti bola yulduzchalarini kuponga almashtirganda shu manzilga so'rov yuboradi va kassada ishlaydigan promo-kod oladi.</p>
+          <div class="row gap wrap"><button class="btn" id="ktv-key">API kalitni ko'rsatish</button></div>
+          <pre id="ktv-out" class="code small"></pre>
+        </div>
+      </section>
     </div>
   </main>
 </div>
@@ -317,7 +445,9 @@
 
 <div id="toast" class="toast" hidden></div>
 <div id="print-area"></div>
+<div id="label-area"></div>
 
 <script type="module" src="app.js"></script>
+<script type="module" src="app2.js"></script>
 </body>
 </html>
