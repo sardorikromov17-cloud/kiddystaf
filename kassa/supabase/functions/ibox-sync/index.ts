@@ -1,18 +1,28 @@
 // Kiddy POS — iBox sinxroni (Supabase Edge Function)
 // Har 10 daqiqada chaqiriladi (05_cron.sql). Qo'lda: POST /functions/v1/ibox-sync  {"full": true}
 //
-// Maxfiy sozlamalar (Supabase → Edge Functions → Secrets):
-//   IBOX_TOKEN      — iBox access token
-//   IBOX_HOST       — kiddytoys.ibox.io
-//   IBOX_FILIAL_ID  — 10
-// SUPABASE_URL va SUPABASE_SERVICE_ROLE_KEY Supabase tomonidan avtomatik beriladi.
+// Maxfiy sozlama (Supabase → Edge Functions → Secrets):
+//   IBOX_TOKEN      — iBox access token (majburiy)
+//   IBOX_HOST       — ixtiyoriy, standart: kiddytoys.ibox.io
+//   IBOX_FILIAL_ID  — ixtiyoriy, standart: 10
+// Chaqiruv himoyasi: "x-sync-key" header Vault'dagi kp_sync_key bilan solishtiriladi
+// (05_cron.sql uni o'zi yaratadi va cron'ga beradi — kalitni hech kim qo'lda yozmaydi).
+// Funksiya sozlamasida "Verify JWT" o'chirilgan bo'lishi kerak.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const IBOX_HOST = Deno.env.get("IBOX_HOST") ?? "kiddytoys.ibox.io";
 const IBOX_TOKEN = Deno.env.get("IBOX_TOKEN") ?? "";
 const IBOX_FILIAL = Deno.env.get("IBOX_FILIAL_ID") ?? "10";
-const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+function serviceKey(): string {
+  const legacy = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (legacy) return legacy;
+  try { // yangi API kalitlari: {"default":"sb_secret_..."}
+    const keys = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}");
+    return keys.default ?? Object.values(keys)[0] ?? "";
+  } catch { return ""; }
+}
+const db = createClient(Deno.env.get("SUPABASE_URL")!, serviceKey(), {
   auth: { persistSession: false },
 });
 
@@ -128,11 +138,11 @@ async function syncShipments(full: boolean) {
 }
 
 Deno.serve(async (req) => {
-  // Faqat service_role kaliti bilan chaqirish mumkin
-  const auth = req.headers.get("Authorization") ?? "";
-  if (auth !== `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`) {
-    return new Response("Ruxsat yo'q", { status: 401 });
-  }
+  // Faqat Vault'dagi kp_sync_key bilan chaqirish mumkin
+  const key = req.headers.get("x-sync-key") ?? "";
+  const { data: okKey } = key ? await db.rpc("kp_check_sync_key", { k: key }) : { data: false };
+  if (okKey !== true) return new Response("Ruxsat yo'q", { status: 401 });
+  if (!IBOX_TOKEN) return new Response(JSON.stringify({ ok: false, error: "IBOX_TOKEN sozlanmagan" }), { status: 500 });
   const body = req.method === "POST" ? await req.json().catch(() => ({})) : {};
   const full = Boolean(body.full);
   const report: Json = { started: new Date().toISOString() };
