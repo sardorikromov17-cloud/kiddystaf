@@ -204,6 +204,7 @@ $("#open-form").addEventListener("submit", async (e) => {
 // ---------------- ilova ----------------
 async function startApp() {
   show("v-app");
+  applySide(can("omborchi") ? "kirim" : "kassa");
   $$(".nav[data-page]").forEach((b) => {
     const p = b.dataset.page;
     b.hidden = (p === "kirim" && !can("rahbar", "mudir", "omborchi")) || (p === "admin" && !can("rahbar", "mudir"))
@@ -228,12 +229,15 @@ function goPage(p) {
   if (p === "savdo") { initDates("#sv-f"); loadSales(); }
   if (p === "qaytar") { initDates("#qt-f"); }
   if (p === "kassa") setTimeout(() => $("#q").focus(), 0);
+  applySide(p);
   window.KP?.pageHooks?.[p]?.();
 }
 
 function renderPills() {
   $("#pill-filial").textContent = `${S.filial.name} · Kassa ${S.shift?.register_no ?? register()}`;
   $("#pill-cashier").textContent = S.me.full_name;
+  $("#side-name").textContent = S.me.full_name; $("#side-ava").textContent = (S.me.full_name || "?").trim().slice(0, 1).toUpperCase();
+  $("#side-role").textContent = ({ rahbar: "Rahbar", mudir: "Mudir", kassir: "Kassir", omborchi: "Omborchi", sotuvchi: "Sotuvchi" })[S.me.role] || "";
   const r = S.shift?.usd_rate;
   $("#pill-rate").textContent = r ? `1 USD = ${fmt(r)} ✎` : "Kurs qo'yilmagan ✎";
   const net = $("#pill-net");
@@ -1099,30 +1103,73 @@ $("#rp-f").addEventListener("click", (e) => {
   const b = e.target.closest("[data-range]"); if (!b) return;
   const f = $("#rp-f"); f.from.value = todayStr(Number(b.dataset.range)); f.to.value = todayStr(); loadReport();
 });
+const CH = ["#5462A9", "#EA5252", "#F3953E", "#87BF5A", "#707DBB", "#CD3B3B", "#DA781C", "#7BAE53"];
+const ICO = {
+  sales: '<path d="M4 19V5M4 19h16"/><path d="m7 14 4-4 3 3 5-6"/>',
+  profit: '<path d="M12 3v18M17 7.5c0-1.9-2.2-3-5-3s-5 1.1-5 3 2.2 2.8 5 3.4 5 1.5 5 3.5-2.2 3-5 3-5-1.1-5-3"/>',
+  ret: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  debt: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/>',
+};
+const kpiIcon = (k, c) => `<span class="kpi-i" style="--c:${c}"><svg viewBox="0 0 24 24">${ICO[k]}</svg></span>`;
+function barChart(days) {
+  if (!days.length) return `<p class="muted">Ma'lumot yo'q</p>`;
+  const W = 720, H = 220, P = { l: 56, r: 8, t: 10, b: 26 };
+  const max = Math.max(1, ...days.map((d) => d.v)); const step = Math.pow(10, Math.floor(Math.log10(max)));
+  const top = Math.ceil(max / step) * step; const n = days.length;
+  const slot = (W - P.l - P.r) / n; const bw = Math.min(slot, 64); const x0 = P.l + (slot - bw) / 2; const y = (v) => P.t + (H - P.t - P.b) * (1 - v / top);
+  const grid = [0, .25, .5, .75, 1].map((f) => `<line x1="${P.l}" x2="${W - P.r}" y1="${y(top * f)}" y2="${y(top * f)}" class="gl"/>
+    <text x="${P.l - 8}" y="${y(top * f) + 4}" text-anchor="end" class="ax">${top * f >= 1e6 ? (top * f / 1e6).toFixed(1).replace(".0", "") + " mln" : fmt(top * f / 1000) + " ming"}</text>`).join("");
+  const every = Math.ceil(n / 12);
+  const bars = days.map((d, i) => `<g><title>${d.label}: ${fmt(d.v)} so'm · ${d.c} chek</title>
+    <rect x="${x0 + i * slot + bw * .2}" y="${y(d.v)}" width="${Math.max(2, bw * .6)}" height="${Math.max(0, H - P.b - y(d.v))}" rx="${Math.min(4, bw * .2)}" class="br"/>
+    ${i % every === 0 ? `<text x="${x0 + i * slot + bw / 2}" y="${H - 8}" text-anchor="middle" class="ax">${d.label}</text>` : ""}</g>`).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="Kunlik savdo">${grid}${bars}</svg>`;
+}
+function donut(items) {
+  const tot = items.reduce((a, x) => a + x.v, 0); if (!tot) return `<p class="muted">Ma'lumot yo'q</p>`;
+  const R = 54, C = 2 * Math.PI * R; let off = 0;
+  const arcs = items.map((x, i) => { const len = x.v / tot * C; const s = `<circle r="${R}" cx="70" cy="70" fill="none" stroke="${CH[i % CH.length]}" stroke-width="18"
+    stroke-dasharray="${len} ${C - len}" stroke-dashoffset="${-off}" transform="rotate(-90 70 70)"><title>${esc(x.name)}: ${fmt(x.v)}</title></circle>`; off += len; return s; }).join("");
+  return `<div class="donut"><svg viewBox="0 0 140 140" width="150" height="150">${arcs}<text x="70" y="66" text-anchor="middle" class="dn-l">Jami</text>
+    <text x="70" y="84" text-anchor="middle" class="dn-v">${tot >= 1e6 ? (tot / 1e6).toFixed(1) + " mln" : fmt(tot)}</text></svg>
+    <ul class="legend">${items.map((x, i) => `<li><i style="background:${CH[i % CH.length]}"></i><span>${esc(x.name)}</span><b>${Math.round(x.v * 100 / tot)}%</b></li>`).join("")}</ul></div>`;
+}
+const share = (v, max, c = CH[0]) => `<div class="meter"><i style="width:${Math.max(2, Math.round(v * 100 / Math.max(1, max)))}%;background:${c}"></i></div>`;
 async function loadReport() {
   const v = fval($("#rp-f")); const out = $("#rp-out"); out.innerHTML = `<p class="muted">Yuklanmoqda…</p>`;
   const { data: r, error } = await sb.rpc("admin_report", { p_from: v.from, p_to: v.to, p_filial: v.filial });
   if (error) return (out.innerHTML = `<p class="err">${esc(errText(error))}</p>`);
-  const card = (k, val, sub = "") => `<div><span class="muted">${k}</span><b>${val}</b>${sub ? `<small class="muted">${sub}</small>` : ""}</div>`;
   const net = r.sales - r.returns;
   const profit = r.cost != null ? (r.sales - r.cost) - (r.returns - (r.returns_cost || 0)) : null;
-  const tbl = (title, rows, cols) => `<div class="card"><h2>${title}</h2>${rows.length ? `<table class="tbl"><tr>${cols.map((c) => `<th class="${c[2] || ""}">${c[0]}</th>`).join("")}</tr>
-    ${rows.map((x) => `<tr>${cols.map((c) => `<td class="${c[2] || ""}">${c[1](x)}</td>`).join("")}</tr>`).join("")}</table>` : `<p class="muted">Ma'lumot yo'q</p>`}</div>`;
-  const max = Math.max(1, ...r.by_day.map((d) => Number(d.sales)));
-  out.innerHTML = `<div class="kv cards">
-      ${card("Savdo", fmt(r.sales), r.receipts + " ta chek")}${card("O'rtacha chek", fmt(r.avg))}
-      ${card("Qaytarildi", fmt(r.returns))}${card("Sof savdo", fmt(net))}
-      ${profit != null ? card("Yalpi foyda", fmt(profit), net ? Math.round(profit * 100 / net) + "% marja" : "") : ""}
-      ${card("Chegirmalar", fmt(r.discount))}${card("Qarzga berildi", fmt(r.nasiya))}${card("Qarz to'landi", fmt(r.debt_paid))}
-      ${card("Mijozlar umumiy qarzi", fmt(r.debt_total))}${card("Kassa xarajatlari", fmt(r.expenses))}</div>
-    <div class="grid2">
-      ${tbl("Kunlar bo'yicha", r.by_day, [["Kun", (x) => x.day], ["", (x) => `<div class="bar" style="width:${Math.round(Number(x.sales) * 100 / max)}%"></div>`], ["Cheklar", (x) => x.receipts, "r"], ["Savdo", (x) => fmt(x.sales), "r"]])}
-      ${tbl("To'lov turlari", r.by_method, [["Tur", (x) => esc(x.name)], ["Summa", (x) => fmt(x.sum), "r"]])}
-      ${can("rahbar") ? tbl("Filiallar", r.by_filial, [["Filial", (x) => esc(x.name)], ["Cheklar", (x) => x.receipts, "r"], ["Savdo", (x) => fmt(x.sales), "r"]]) : ""}
-      ${tbl("Kassirlar", r.by_cashier, [["Kassir", (x) => esc(x.name)], ["Cheklar", (x) => x.receipts, "r"], ["Savdo", (x) => fmt(x.sales), "r"]])}
-      ${tbl("Maslahatchilar", r.by_seller, [["Xodim", (x) => esc(x.name)], ["Cheklar", (x) => x.receipts, "r"], ["Savdo", (x) => fmt(x.sales), "r"]])}
-      ${tbl("Eng ko'p sotilgan 15 tovar", r.top, [["Tovar", (x) => esc(x.name)], ["Soni", (x) => fmt(x.qty), "r"], ["Summa", (x) => fmt(x.sum), "r"]])}
-    </div>`;
+  const kpi = (ic, c, k, val, sub) => `<div class="kpi">${kpiIcon(ic, c)}<div><span>${k}</span><b>${val}</b>${sub ? `<small>${sub}</small>` : ""}</div></div>`;
+  const mini = (k, val) => `<div><span>${k}</span><b>${val}</b></div>`;
+  // kunlar: bo'sh kunlar ham 0 bilan chiqadi
+  const byDay = new Map(r.by_day.map((d) => [d.day, d])); const days = [];
+  for (let d = new Date(v.from + "T00:00:00"), end = new Date(v.to + "T00:00:00"); d <= end && days.length < 92; d.setDate(d.getDate() + 1)) {
+    const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; const x = byDay.get(k);
+    days.push({ label: `${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}`, v: Number(x?.sales || 0), c: x?.receipts || 0 });
+  }
+  const tbl = (title, rows, cols, cls = "") => `<div class="card ${cls}"><h2>${title}</h2>${rows.length ? `<table class="tbl"><tr>${cols.map((c) => `<th class="${c[2] || ""}">${c[0]}</th>`).join("")}</tr>
+    ${rows.map((x, i) => `<tr>${cols.map((c) => `<td class="${c[2] || ""}">${c[1](x, i)}</td>`).join("")}</tr>`).join("")}</table>` : `<p class="muted">Ma'lumot yo'q</p>`}</div>`;
+  const mxF = Math.max(1, ...r.by_filial.map((x) => Number(x.sales))), mxC = Math.max(1, ...r.by_cashier.map((x) => Number(x.sales)));
+  const mxS = Math.max(1, ...r.by_seller.map((x) => Number(x.sales))), mxT = Math.max(1, ...r.top.map((x) => Number(x.sum)));
+  out.innerHTML = `<div class="kpis">
+      ${kpi("sales", "#5462A9", "Savdo", fmt(r.sales), `${r.receipts} ta chek · o'rtacha ${fmt(r.avg)}`)}
+      ${profit != null ? kpi("profit", "#5FA03A", "Yalpi foyda", fmt(profit), net ? `${Math.round(profit * 100 / net)}% marja · sof savdo ${fmt(net)}` : "") : kpi("profit", "#5FA03A", "Sof savdo", fmt(net), "qaytarishlarsiz")}
+      ${kpi("ret", "#E07B1F", "Qaytarildi", fmt(r.returns), r.sales ? `savdoning ${(r.returns * 100 / r.sales).toFixed(1)}%` : "")}
+      ${kpi("debt", "#EA5252", "Mijozlar qarzi", fmt(r.debt_total), `berildi ${fmt(r.nasiya)} · to'landi ${fmt(r.debt_paid)}`)}
+    </div>
+    <div class="minis">${mini("O'rtacha chek", fmt(r.avg))}${mini("Chegirmalar", fmt(r.discount))}${mini("Qarzga berildi", fmt(r.nasiya))}${mini("Qarz to'landi", fmt(r.debt_paid))}${mini("Kassa xarajatlari", fmt(r.expenses))}</div>
+    <div class="dash">
+      <div class="card span2"><div class="row between"><h2>Savdo dinamikasi</h2><span class="muted small">${days.length} kun</span></div>${barChart(days)}</div>
+      <div class="card"><h2>To'lov turlari</h2>${donut(r.by_method.map((x) => ({ name: x.name, v: Number(x.sum) })))}</div>
+    </div>
+    <div class="dash">
+      ${can("rahbar") ? tbl("Filiallar", r.by_filial, [["Filial", (x) => esc(x.name)], ["", (x, i) => share(x.sales, mxF, CH[i % CH.length])], ["Cheklar", (x) => x.receipts, "r"], ["Savdo", (x) => fmt(x.sales), "r"]]) : ""}
+      ${tbl("Kassirlar", r.by_cashier, [["Kassir", (x) => esc(x.name)], ["", (x) => share(x.sales, mxC, CH[1])], ["Cheklar", (x) => x.receipts, "r"], ["Savdo", (x) => fmt(x.sales), "r"]])}
+      ${tbl("Maslahatchilar", r.by_seller, [["Xodim", (x) => esc(x.name)], ["", (x) => share(x.sales, mxS, CH[4])], ["Cheklar", (x) => x.receipts, "r"], ["Savdo", (x) => fmt(x.sales), "r"]])}
+    </div>
+    ${tbl("Eng ko'p sotilgan 15 tovar", r.top, [["#", (x, i) => i + 1], ["Tovar", (x) => esc(x.name)], ["", (x) => share(x.sum, mxT, CH[0])], ["Soni", (x) => fmt(x.qty), "r"], ["Summa", (x) => fmt(x.sum), "r"]])}`;
 }
 async function loadDebtors() {
   const box = $("#db-list"); box.innerHTML = `<p class="muted">Yuklanmoqda…</p>`;
@@ -1173,6 +1220,17 @@ async function loadAudit() {
       <td><span class="badge ${lv[x.level] || ""}">${esc(x.action)}</span></td>
       <td><small>${esc(Object.entries(x.details || {}).map(([k, v]) => `${k}: ${typeof v === "object" ? JSON.stringify(v) : v}`).join(" · "))}</small></td></tr>`).join("")}</table>`;
 }
+
+// menyuni yig'ish / yoyish (kompyuterda eslab qoladi; kassada standart — yig'ilgan)
+const sideState = () => localStorage.getItem("kp_side") || "auto";
+function applySide(page) {
+  const st = sideState();
+  $("#side").classList.toggle("mini", st === "mini" || (st === "auto" && page === "kassa"));
+}
+$("#side-tg").onclick = () => {
+  const mini = !$("#side").classList.contains("mini");
+  localStorage.setItem("kp_side", mini ? "mini" : "wide"); $("#side").classList.toggle("mini", mini);
+};
 
 // app2.js (ombor, mijozlar, tahlil, shablon) uchun ichki funksiyalar
 window.KP = Object.assign(window.KP || {}, { S, sb, $, $$, esc, fmt, toast, errText, uuid, can, cur, saveTabs, renderCart, renderTabs, newTab,
