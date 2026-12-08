@@ -28,7 +28,7 @@ const db = createClient(Deno.env.get("SUPABASE_URL")!, serviceKey(), {
 
 type Json = Record<string, any>;
 
-async function ibox(path: string, params: Record<string, string | string[]> = {}): Promise<Json> {
+async function ibox(path: string, params: Record<string, string | string[]> = {}, filial = IBOX_FILIAL): Promise<Json> {
   const url = new URL(`https://${IBOX_HOST}/api/integration${path}`);
   for (const [k, v] of Object.entries(params)) {
     if (Array.isArray(v)) v.forEach((x) => url.searchParams.append(k, x));
@@ -36,7 +36,7 @@ async function ibox(path: string, params: Record<string, string | string[]> = {}
   }
   for (let attempt = 1; ; attempt++) {
     const res = await fetch(url, {
-      headers: { accept: "application/json", Authorization: `Bearer ${IBOX_TOKEN}`, "Filial-Id": IBOX_FILIAL },
+      headers: { accept: "application/json", Authorization: `Bearer ${IBOX_TOKEN}`, "Filial-Id": filial },
     });
     if (res.ok) return await res.json();
     const body = await res.text();
@@ -137,6 +137,43 @@ async function syncShipments(full: boolean) {
   return total;
 }
 
+// 4) iBox tuzilmasini ko'rish: filiallar, omborlar (do'kon qoldig'i qaysi omborda ekanini topish uchun)
+async function discover(filials: string[]) {
+  const out: Json = {};
+  try { out.filial_directory = (await ibox("/core/directory/filial")).data; } catch (e) { out.filial_directory_error = String(e); }
+  for (const f of filials) {
+    const r: Json = {};
+    try { r.warehouses = (await ibox("/core/warehouse/list", { limit: "500" }, f)).data; } catch (e) { r.warehouses_error = String(e); }
+    try { r.offices = (await ibox("/filial/office/list", { limit: "500" }, f)).data; } catch (e) { r.offices_error = String(e); }
+    out["filial_" + f] = r;
+  }
+  return out;
+}
+
+// 5) Do'kon qoldig'ini iBox omboridan olish (boshlang'ich qoldiq)
+const qtyOf = (p: Json) => Number(p.available ?? p.quantity ?? p.remains ?? p.amount ?? p.balance ?? p.count ?? 0);
+async function importStock(b: Json) {
+  const wh = String(b.warehouse_id ?? ""); if (!wh) throw new Error("warehouse_id kerak");
+  const fil = String(b.ibox_filial ?? IBOX_FILIAL);
+  const rows: Json[] = []; let sample: Json | null = null;
+  for (let page = 1; ; page++) {
+    const res = await ibox("/document/stock/selection", {
+      warehouse_id: wh, "search_by[]": ["name"], only_available: "1", per_page: "500", page: String(page),
+      ...(b.price_type_id ? { price_type_id: String(b.price_type_id) } : {}),
+    }, fil);
+    for (const p of res.data ?? []) { if (!sample) sample = p; rows.push({ ibox_id: p.id, name: p.name, qty: qtyOf(p) }); }
+    if (!res.last_page || page >= res.last_page) break;
+  }
+  const report: Json = { warehouse_id: wh, ibox_filial: fil, rows: rows.length, qty_total: rows.reduce((a, r) => a + r.qty, 0),
+    sample_keys: sample ? Object.keys(sample) : [], sample };
+  if (b.dry_run) return report;
+  const { data, error } = await db.rpc("import_stock", { p: { filial_id: Number(b.kassa_filial ?? 1), replace: b.replace !== false, rows,
+    note: `iBox ombor ${wh} qoldig'i` } });
+  if (error) throw new Error("import_stock: " + error.message);
+  report.result = data;
+  return report;
+}
+
 Deno.serve(async (req) => {
   // Faqat Vault'dagi kp_sync_key bilan chaqirish mumkin
   const key = req.headers.get("x-sync-key") ?? "";
@@ -145,6 +182,18 @@ Deno.serve(async (req) => {
   if (!IBOX_TOKEN) return new Response(JSON.stringify({ ok: false, error: "IBOX_TOKEN sozlanmagan" }), { status: 500 });
   const body = req.method === "POST" ? await req.json().catch(() => ({})) : {};
   const full = Boolean(body.full);
+  if (body.action === "discover" || body.action === "import_stock") {
+    try {
+      const r = body.action === "discover"
+        ? await discover((body.filials ?? [IBOX_FILIAL]).map(String))
+        : await (async () => { if (body.sync_products !== false) await syncProducts(true); return importStock(body); })();
+      await setState("last_" + body.action, JSON.stringify(r).slice(0, 200000));
+      return new Response(JSON.stringify({ ok: true, ...r }), { headers: { "content-type": "application/json" } });
+    } catch (e) {
+      await setState("last_" + body.action, JSON.stringify({ ok: false, error: String(e) }));
+      return new Response(JSON.stringify({ ok: false, error: String(e) }), { status: 500, headers: { "content-type": "application/json" } });
+    }
+  }
   const report: Json = { started: new Date().toISOString() };
   try {
     report.products = await syncProducts(full);
