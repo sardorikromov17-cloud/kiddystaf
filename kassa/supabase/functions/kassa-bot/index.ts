@@ -3,7 +3,8 @@
 //   1) Telegram webhook  — header X-Telegram-Bot-Api-Secret-Token = kp_sync_key'dan olingan maxfiy kalit
 //   2) cron "flush"      — header x-sync-key (navbatdagi xabarlarni yuborish)
 //   3) rahbar "setup"    — Authorization: Bearer <rahbar sessiyasi>; webhookni ro'yxatdan o'tkazadi
-// Sozlash: Edge Functions → Secrets → TELEGRAM_BOT_TOKEN (BotFather bergan token). "Verify JWT" o'chiriladi.
+// Sozlash: Edge Functions → Secrets → KASSA_BOT_TOKEN (BotFather bergan YANGI bot tokeni). "Verify JWT" o'chiriladi.
+// Diqqat: "tg-bot" nomli funksiya xodimlar dasturiniki — unga tegilmaydi.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -17,7 +18,8 @@ function serviceKey(): string {
 }
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const db = createClient(URL_, serviceKey(), { auth: { persistSession: false } });
-const TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN") ?? "";
+// Kassa uchun ALOHIDA bot: xodimlar dasturining tg-bot / TELEGRAM_BOT_TOKEN siga tegmaydi
+const TOKEN = Deno.env.get("KASSA_BOT_TOKEN") ?? "";
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, content-type, apikey, x-client-info",
@@ -110,7 +112,7 @@ async function flush() {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
-    if (!TOKEN) return json({ error: "TELEGRAM_BOT_TOKEN sozlanmagan" }, 500);
+    if (!TOKEN) return json({ error: "KASSA_BOT_TOKEN sozlanmagan" }, 500);
     const sk = await syncKey();
     // 1) Telegram webhook
     const tgSecret = req.headers.get("x-telegram-bot-api-secret-token");
@@ -133,7 +135,7 @@ Deno.serve(async (req) => {
     if (!me?.active || me.role !== "rahbar") return json({ error: "Faqat rahbar" }, 403);
     const b = await req.json().catch(() => ({}));
     if (b.action === "setup") {
-      const r = await tg("setWebhook", { url: `${URL_}/functions/v1/tg-bot`, secret_token: await hookSecret(sk),
+      const r = await tg("setWebhook", { url: `${URL_}/functions/v1/kassa-bot`, secret_token: await hookSecret(sk),
         allowed_updates: ["message"], drop_pending_updates: true });
       const meInfo = await tg("getMe", {});
       await tg("setMyCommands", { commands: [{ command: "start", description: "Boshlash" }, { command: "ball", description: "Ballarim va promo-kodlar" }] });

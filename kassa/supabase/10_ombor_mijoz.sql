@@ -195,7 +195,7 @@ begin
   values (p_product, p_filial, p_delta, p_reason, p_ref, auth.uid());
 end $$;
 
--- Telegram: rahbarlarga xabar navbatga qo'yiladi (yuborishni tg-bot funksiyasi qiladi)
+-- Telegram: rahbarlarga xabar navbatga qo'yiladi (yuborishni kassa-bot funksiyasi qiladi)
 create or replace function _tg_admins(p_text text, p_kind text default 'alerts') returns void
 language plpgsql security definer set search_path = public as $$
 begin

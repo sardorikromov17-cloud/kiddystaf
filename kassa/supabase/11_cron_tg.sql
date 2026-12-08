@@ -5,7 +5,7 @@
 create or replace function kp_run_tg_flush() returns bigint
 language sql security definer set search_path = public, vault, net as $$
   select net.http_post(
-    url     := 'https://jabbjwexqkbfksolrxnv.supabase.co/functions/v1/tg-bot',
+    url     := 'https://jabbjwexqkbfksolrxnv.supabase.co/functions/v1/kassa-bot',
     headers := jsonb_build_object('Content-Type', 'application/json',
                  'x-sync-key', (select decrypted_secret from vault.decrypted_secrets where name = 'kp_sync_key')),
     body    := '{"action":"flush"}'::jsonb,

@@ -735,7 +735,7 @@ K.adminHooks.telegram = async () => {
     <button class="btn link" data-tgrm="${a.chat_id}">olib tashlash</button></div>`).join("") : `<p class="muted small">Hali hech kim ulanmagan</p>`;
 };
 async function tgCall(action) {
-  const { data, error } = await sb.functions.invoke("tg-bot", { body: { action } });
+  const { data, error } = await sb.functions.invoke("kassa-bot", { body: { action } });
   if (error) { let m = errText(error); try { m = (await error.context.json()).error || m; } catch {} throw new Error(m); }
   return data;
 }
