@@ -44,7 +44,7 @@ function exportRows(name, header, rows) {
 }
 // mavjud sahifalarga Excel tugmalari
 function xlsBtn(anchor, onClick) {
-  const b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.textContent = "⬇ Excel"; b.onclick = onClick;
+  const b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.textContent = "Excel"; b.onclick = onClick;
   $(anchor)?.appendChild(b);
 }
 xlsBtn("#sv-f", () => exportTables("Savdolar", $$("#sv-list table").map((el) => ({ el, name: "Savdolar" }))));
@@ -278,7 +278,7 @@ async function loadBirthdays() {
   $("#mj-tkun").innerHTML = list.length ? `<p class="muted small">Telegram ulangan mijozlarga tug'ilgan kundan ${S.settings.birthday_promo?.days_before ?? 7} kun oldin promo-kod avtomatik boradi.</p>
     <table class="tbl"><tr><th>Bola</th><th>Yoshi</th><th>Sana</th><th>Qolgan</th><th>Ota-ona</th><th>Telefon</th><th></th></tr>
     ${list.map((x) => `<tr class="click" data-cid="${x.c.id}"><td><b>${esc(x.ch.name || "")}</b> ${x.ch.gender ? `<small>(${esc(x.ch.gender)})</small>` : ""}</td><td>${x.age}</td>
-      <td>${x.nb.toLocaleDateString("ru-RU")}</td><td>${x.days ? x.days + " kun" : "<b>bugun 🎉</b>"}</td><td>${esc(x.c.full_name)}</td><td>${esc(x.c.phone || "")}</td>
+      <td>${x.nb.toLocaleDateString("ru-RU")}</td><td>${x.days ? x.days + " kun" : "<b>bugun</b>"}</td><td>${esc(x.c.full_name)}</td><td>${esc(x.c.phone || "")}</td>
       <td>${x.c.telegram_id ? `<span class="badge blue">Telegram</span>` : `<span class="muted small">qo'ng'iroq qiling</span>`}</td></tr>`).join("")}</table>`
     : `<p class="muted">Yaqin 45 kunda tug'ilgan kun yo'q. Mijoz kartasiga bolalar ma'lumotini kiriting.</p>`;
 }
@@ -362,7 +362,7 @@ async function loadInv() {
   box.innerHTML = `<div class="card">
       <div class="row between wrap gap"><h2>Inventarizatsiya #${open.id} · ${open.kind === "full" ? "to'liq" : "qisman"} · ${K.dt(open.created_at)}</h2>
         <div class="row gap">${can("rahbar", "mudir") ? `<button class="btn primary" id="inv-finish">Yakunlash</button><button class="btn" id="inv-cancel">Bekor qilish</button>` : ""}
-        <button class="btn" id="inv-xls">⬇ Excel</button></div></div>
+        <button class="btn" id="inv-xls">Excel</button></div></div>
       <div class="row gap wrap end"><label class="grow">Skanerlang (har skaner +1) yoki nomini yozing<input id="inv-q" autocomplete="off"></label>
         <label class="row gap small"><input type="checkbox" id="inv-set"> Sonini qo'lda kiritish</label></div>
       <div id="inv-sugg" class="row gap wrap"></div>
@@ -494,7 +494,7 @@ async function loadWriteoffs() {
 function woTable(list, decide) {
   return list.length ? `<table class="tbl"><tr><th>№</th><th>Sana</th><th>Tovarlar</th><th>Sabab</th>${can("rahbar") ? `<th class="r">Tannarx</th>` : ""}<th>Holat</th><th></th></tr>
     ${list.map((w) => `<tr><td>${w.id}</td><td>${K.dt(w.created_at)}</td><td><small>${w.writeoff_items.map((i) => `${esc(i.name)} ×${fmt(i.qty)}`).join("<br>")}</small></td>
-      <td>${esc(w.reason)}${w.photo ? `<br><a href="#" data-photo="${w.id}">📷 rasm</a>` : ""}</td>${can("rahbar") ? `<td class="r">${fmt(w.total_cost)}</td>` : ""}
+      <td>${esc(w.reason)}${w.photo ? `<br><a href="#" data-photo="${w.id}">rasm</a>` : ""}</td>${can("rahbar") ? `<td class="r">${fmt(w.total_cost)}</td>` : ""}
       <td>${{ pending: `<span class="badge blue">kutilmoqda</span>`, approved: `<span class="badge red">chiqarildi</span>`, rejected: `<span class="badge">rad etildi</span>` }[w.status]}</td>
       <td>${decide ? `<span class="row gap"><button class="btn primary" data-wo="${w.id}" data-ok="1">Tasdiqlash</button><button class="btn" data-wo="${w.id}" data-ok="0">Rad etish</button></span>` : ""}</td></tr>`).join("")}</table>`
     : `<p class="muted">Yo'q</p>`;
@@ -658,7 +658,7 @@ async function loadPromos() {
   const { data, error } = await sb.from("promo_codes").select("*").order("created_at", { ascending: false }).limit(300);
   if (error) return ($("#pr-list").innerHTML = `<p class="err">${esc(errText(error))}</p>`);
   const src = { manual: "qo'lda", kiddytv: "Kiddy TV", birthday: "tug'ilgan kun" };
-  $("#pr-list").innerHTML = `<div class="row between"><h2>Promo-kodlar (${data.length})</h2><button class="btn" id="pr-xls">⬇ Excel</button></div>
+  $("#pr-list").innerHTML = `<div class="row between"><h2>Promo-kodlar (${data.length})</h2><button class="btn" id="pr-xls">Excel</button></div>
     <table class="tbl"><tr><th>Kod</th><th>Manba</th><th>Chegirma</th><th class="r">Min. xarid</th><th>Ishlatildi</th><th>Muddat</th><th>Izoh</th><th>Faol</th></tr>
     ${data.map((p) => `<tr><td><b>${esc(p.code)}</b></td><td>${esc(src[p.source] || p.source)}</td><td>${p.kind === "percent" ? p.value + "%" : fmt(p.value) + " so'm"}</td>
       <td class="r">${fmt(p.min_sum)}</td><td>${p.used_count}/${p.max_uses}</td><td>${p.valid_until ? new Date(p.valid_until).toLocaleDateString("ru-RU") : "—"}</td>

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kiddy POS — Kassa</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -73,17 +73,17 @@
 <div id="v-app" class="view app" hidden>
   <nav class="side">
     <div class="logo">K</div>
-    <button data-page="kassa" class="nav on" title="Kassa">Kassa</button>
-    <button data-page="kirim" class="nav" title="iBox kirimlari">Kirim</button>
-    <button data-page="mijoz" class="nav" title="Mijozlar, bron, tug'ilgan kunlar">Mijozlar</button>
-    <button data-page="savdo" class="nav" title="Barcha savdolar">Savdolar</button>
-    <button data-page="ombor" class="nav" title="Qoldiq, inventarizatsiya, ko'chirish, hisobdan chiqarish, yorliqlar">Ombor</button>
-    <button data-page="qaytar" class="nav" title="Tovar qaytarish">Qaytarish</button>
-    <button data-page="smena" class="nav" title="Smena">Smena</button>
-    <button data-page="admin" class="nav" title="Admin panel" hidden>Admin</button>
+    <button data-page="kassa" class="nav on" title="Kassa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 10.2a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 7H6"/><circle cx="9" cy="19" r="1.3"/><circle cx="17" cy="19" r="1.3"/></svg><span>Kassa</span></button>
+    <button data-page="kirim" class="nav" title="iBox kirimlari"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg><span>Kirim</span></button>
+    <button data-page="mijoz" class="nav" title="Mijozlar, bron, tug'ilgan kunlar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 4.6a3.2 3.2 0 0 1 0 6.3M18 14.8c1.8.7 3 2.5 3 5.2"/></svg><span>Mijozlar</span></button>
+    <button data-page="savdo" class="nav" title="Barcha savdolar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg><span>Savdolar</span></button>
+    <button data-page="ombor" class="nav" title="Qoldiq, inventarizatsiya, ko'chirish, hisobdan chiqarish, yorliqlar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.5 12 4l9 5.5V20H3z"/><path d="M7 20v-7h10v7M7 16.5h10"/></svg><span>Ombor</span></button>
+    <button data-page="qaytar" class="nav" title="Tovar qaytarish"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span>Qaytarish</span></button>
+    <button data-page="smena" class="nav" title="Smena"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span>Smena</span></button>
+    <button data-page="admin" class="nav" title="Admin panel" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span>Admin</span></button>
     <div class="grow"></div>
-    <button class="nav" id="nav-pin" title="O'z PIN-kodingizni o'rnatish">PIN</button>
-    <button class="nav" data-act="logout" title="Chiqish (boshqa kassir kirishi uchun)">Chiqish</button>
+    <button class="nav" id="nav-pin" title="O'z PIN-kodingizni o'rnatish"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="14" r="4"/><path d="m11 11 8-8M16 6l3 3M14 8l2 2"/></svg><span>PIN</span></button>
+    <button class="nav" data-act="logout" title="Chiqish (boshqa kassir kirishi uchun)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 16l-4-4 4-4M6 12h10"/></svg><span>Chiqish</span></button>
   </nav>
 
   <!-- KASSA -->
@@ -119,11 +119,11 @@
         <select id="seller" class="grow"><option value="">—</option></select>
       </label>
       <div id="cart" class="cart"></div>
-      <div class="row gap">
-        <button class="btn soft grow" id="btn-discount">% Chegirma</button>
-        <button class="btn soft grow" id="btn-promo">🎟 Promo-kod</button>
-        <button class="btn soft grow" id="btn-bron" title="Tovarni mijozga ajratib qo'yish (avans bilan)">📌 Bron</button>
-        <button class="btn soft grow" id="btn-clear">Tozalash</button>
+      <div class="cart-actions">
+        <button class="btn" id="btn-discount" title="Chegirma">Chegirma</button>
+        <button class="btn" id="btn-promo" title="Promo-kod (Kiddy TV, tug'ilgan kun, aksiya)">Promo-kod</button>
+        <button class="btn" id="btn-bron" title="Tovarni mijozga ajratib qo'yish (avans bilan)">Bron</button>
+        <button class="btn" id="btn-clear" title="Chekni tozalash">Tozalash</button>
       </div>
       <div class="totals">
         <div class="row between"><span>Oraliq summa</span><span id="t-sub">0</span></div>
@@ -225,7 +225,7 @@
         <div class="seg" id="mj-seg"><button data-v="list" class="on">Ro'yxat</button><button data-v="bron">Bronlar</button><button data-v="tkun">Tug'ilgan kunlar</button></div></div>
       <section id="mj-list-s" class="ad">
         <div class="row gap wrap end"><label class="grow">Qidiruv<input id="mj-q" placeholder="ism yoki telefon"></label>
-          <button class="btn primary" id="mj-new">+ Yangi mijoz</button><button class="btn" id="mj-xls">⬇ Excel</button></div>
+          <button class="btn primary" id="mj-new">+ Yangi mijoz</button><button class="btn" id="mj-xls">Excel</button></div>
         <div class="card" id="mj-list"></div>
       </section>
       <section id="mj-bron-s" class="ad" hidden><div class="card" id="mj-bron"></div></section>
@@ -241,7 +241,7 @@
           <button data-v="kochir">Ko'chirish</button><button data-v="chiqim">Hisobdan chiqarish</button><button data-v="yorliq">Narx yorliqlari</button></div></div>
       <section id="om-qoldiq" class="ad">
         <div class="row gap wrap end"><label class="grow">Qidiruv<input id="om-q" placeholder="nomi, artikul yoki shtrix-kod"></label>
-          <label class="row gap small"><input type="checkbox" id="om-only"> Faqat bor tovarlar</label><button class="btn" id="om-xls">⬇ Excel</button></div>
+          <label class="row gap small"><input type="checkbox" id="om-only"> Faqat bor tovarlar</label><button class="btn" id="om-xls">Excel</button></div>
         <div class="card" id="om-list"></div>
       </section>
       <section id="om-inv" class="ad" hidden></section>
@@ -336,7 +336,7 @@
           <form id="th-f" class="row gap wrap end">
             <label class="th-date">Dan<input type="date" name="from"></label><label class="th-date">Gacha<input type="date" name="to"></label>
             <label class="fil-only">Filial<select name="filial"></select></label>
-            <button class="btn primary">Ko'rsatish</button><button type="button" class="btn" id="th-xls">⬇ Excel</button>
+            <button class="btn primary">Ko'rsatish</button><button type="button" class="btn" id="th-xls">Excel</button>
           </form>
         </div>
         <div class="card" id="th-out"></div>

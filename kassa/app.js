@@ -308,11 +308,12 @@ function search(q) {
   return out;
 }
 
+const PH_ICON = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg>`;
 function renderGrid(q) {
   const items = search(q);
   $("#grid").innerHTML = items.length ? items.map((p) => `
     <button class="prod ${p.price == null ? "noprice" : ""}" data-id="${p.id}">
-      <div class="ph" ${p.photo_url ? `style="background-image:url('${esc(p.photo_url)}')"` : ""}>${p.photo_url ? "" : esc(p.name.slice(0, 2))}</div>
+      <div class="ph" ${p.photo_url ? `style="background-image:url('${esc(p.photo_url)}')"` : ""}>${p.photo_url ? "" : PH_ICON}</div>
       <div class="nm">${esc(p.name)}</div>
       <div class="pr"><span>${p.price == null ? "narx yo'q" : fmt(p.price)}</span>
       <span class="st ${p.qty <= 3 ? "low" : ""}">${fmt(p.qty)} ${esc(p.unit || "dn")}${p.shelf ? " · " + esc(p.shelf) : ""}</span></div>
