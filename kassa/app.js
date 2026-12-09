@@ -222,6 +222,7 @@ async function startApp() {
     renderTabs(); renderCart(); renderGrid(""); renderQuick();
     $("#q").focus();
     flushQueue(); setInterval(flushQueue, 30000);
+    subscribeLive();
   }
 }
 
@@ -246,7 +247,8 @@ function renderPills() {
   const r = S.shift?.usd_rate;
   $("#pill-rate").textContent = r ? `1 USD = ${fmt(r)} ✎` : "Kurs qo'yilmagan ✎";
   const net = $("#pill-net");
-  net.textContent = S.online ? "● Onlayn" : "● Offlayn — cheklar navbatda";
+  net.textContent = S.online ? (S.liveOk ? "● Onlayn · jonli" : "● Onlayn") : "● Offlayn — cheklar navbatda";
+  net.title = S.liveOk ? "Boshqa kassalardagi sotuv va narx o'zgarishlari shu zahoti ko'rinadi" : "";
   net.className = "pill " + (S.online ? "ok" : "off");
   const q = queue();
   $("#pill-queue").hidden = !q.length;
@@ -306,6 +308,28 @@ async function loadCatalog() {
   } catch (e) { if (!cached) toast("Katalogni yuklab bo'lmadi: " + errText(e), true); }
 }
 
+// Jonli yangilanish: boshqa kassada sotilgan / qaytarilgan / kirim qilingan tovar qoldig'i va narxi darhol shu ekranda ham o'zgaradi
+let liveT = null;
+const liveRender = () => { clearTimeout(liveT); liveT = setTimeout(() => {
+  if (!$("#p-kassa")?.hidden) { renderGrid(qEl.value); renderQuick(); renderCart(); }
+  window.__liveTick = (window.__liveTick || 0) + 1;
+}, 250); };
+function subscribeLive() {
+  if (S.live || typeof sb.channel !== "function" || !S.filial) return;
+  const f = S.filial.id;
+  S.live = sb.channel("kp-live-" + f)
+    .on("postgres_changes", { event: "*", schema: "public", table: "stock", filter: `filial_id=eq.${f}` }, (m) => {
+      const r = m.new && Object.keys(m.new).length ? m.new : null; if (!r) return;
+      const p = S.products.get(r.product_id); if (!p) return;
+      p.qty = Number(r.qty) - Number(r.reserved || 0); if (r.shelf !== undefined) p.shelf = r.shelf; liveRender();
+    })
+    .on("postgres_changes", { event: "*", schema: "public", table: "store_prices", filter: `filial_id=eq.${f}` }, (m) => {
+      const r = m.new && Object.keys(m.new).length ? m.new : null; if (!r) return;
+      const p = S.products.get(r.product_id); if (!p) return;
+      p.price = r.price == null ? null : Number(r.price); liveRender();
+    })
+    .subscribe((st) => { S.liveOk = st === "SUBSCRIBED"; renderPills(); });
+}
 function search(q) {
   q = q.trim().toLowerCase();
   if (!q) {
