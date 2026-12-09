@@ -9,7 +9,7 @@
 <title>Kiddy POS — Kassa</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=2612091541">
+<link rel="stylesheet" href="style.css?v=2612091903">
 </head>
 <body>
 
@@ -17,7 +17,7 @@
 <section id="v-login" class="view center">
   <div class="card login">
     <img class="logo" src="img/k.png" alt="Kiddy">
-    <h1>Kiddy kassa</h1>
+    <h1 class="login-t">KIDDY KASSA</h1>
     <!-- PIN bilan -->
     <div id="pin-box" hidden>
       <p class="muted" id="pin-who">Kim kiradi?</p>
@@ -162,7 +162,15 @@
     <div class="pad smena">
       <h1>Smena</h1>
       <div id="smena-sum" class="card"></div>
-      <div class="row gap wrap">
+      <div class="smena-grid">
+        <form id="inc-form" method="post" action="#" class="card grow">
+          <h2>Kassaga kirim</h2>
+          <label>Turi<select name="category"><option value="Yetkazib berish puli">Yetkazib berish (dastavka) puli</option><option value="qarz">Mijoz qarzini to'lashi</option><option value="Avvalgi kun qoldig'i">Avvalgi kun qoldig'i</option><option value="Boshqa kirim">Boshqa kirim</option></select></label>
+          <div class="inc-money"><label>Usul<select name="method"></select></label>
+          <label>Summa (so'm)<input name="amount" type="number" min="1" inputmode="numeric"></label></div>
+          <label>Izoh<input name="note" placeholder="masalan: buyurtma №, mijoz ismi"></label>
+          <button class="btn primary" id="inc-btn">Kirimni saqlash</button>
+        </form>
         <form id="exp-form" method="post" action="#" class="card grow">
           <h2>Xarajat yozish</h2>
           <label>Turi<select name="category"><option>Paket va qadoq</option><option>Tozalik</option><option>Ovqat</option><option>Transport</option><option>Mayda xarid</option><option>Boshqa</option></select></label>
@@ -209,7 +217,7 @@
         <div class="seg" id="qt-seg"><button data-v="new" class="on">Yangi qaytarish</button><button data-v="chek">Ro'yxat: chek bo'yicha</button><button data-v="tovar">Ro'yxat: tovar bo'yicha</button></div></div>
       <div id="qt-new">
         <div class="card">
-          <div class="row gap wrap end">
+          <div class="fbar">
             <label>Chek raqami<input id="qt-rid" inputmode="numeric" placeholder="masalan 1024"></label>
             <button class="btn primary" id="qt-load" type="button">Chekni topish</button>
             <button class="btn" id="qt-nochek" type="button">Cheksiz (tovar bo'yicha)</button>
@@ -370,6 +378,8 @@
         <div class="grid2">
           <form id="tp-form" method="post" action="#" class="card st">
             <h2>Mijoz cheki</h2>
+            <div class="frow2"><label>Chek qog'ozi kengligi<select name="width"><option value="80">80 mm (katta)</option><option value="58">58 mm (kichik)</option></select></label>
+              <label>Yozuv o'lchami<select name="font"><option value="s">Kichik</option><option value="m">O'rtacha</option><option value="l">Katta</option></select></label></div>
             <label>Logo (oq-qora yaxshi chiqadi)<input type="file" name="logo" accept="image/*"></label>
             <div class="row gap"><img id="tp-logo" alt="" style="max-height:60px"><button type="button" class="btn link" id="tp-logo-x">olib tashlash</button></div>
             <label>Orqa fon rasmi (xira chiqadi)<input type="file" name="bg" accept="image/*"></label>
@@ -448,6 +458,14 @@
   </form>
 </dialog>
 
+<dialog id="mdl" class="dlg mdl" aria-labelledby="mdl-t">
+  <form method="dialog" id="mdl-f">
+    <div class="mdl-h"><h1 id="mdl-t"></h1><button type="button" class="mdl-x" id="mdl-x" aria-label="Yopish"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div id="mdl-b" class="mdl-b"></div>
+    <p class="err" id="mdl-err" aria-live="polite"></p>
+    <div class="mdl-a"><button type="button" class="btn big" id="mdl-c">Bekor qilish</button><button class="btn big primary" id="mdl-ok">OK</button></div>
+  </form>
+</dialog>
 <dialog id="dlg2" class="dlg wide">
   <div class="row between"><h1 id="d2-title"></h1><button class="btn" type="button" id="d2-x" aria-label="Yopish">✕</button></div>
   <div id="d2-body"></div>
@@ -457,7 +475,7 @@
 <div id="print-area"></div>
 <div id="label-area"></div>
 
-<script type="module" src="app.js?v=2612091541"></script>
-<script type="module" src="app2.js?v=2612091541"></script>
+<script type="module" src="app.js?v=2612091903"></script>
+<script type="module" src="app2.js?v=2612091903"></script>
 </body>
 </html>

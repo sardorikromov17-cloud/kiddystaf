@@ -182,10 +182,15 @@ $("#setup-form").addEventListener("submit", async (e) => {
   } catch (err) { $("#setup-err").textContent = errText(err); }
 });
 $("#nav-pin").onclick = async () => {
-  const p1 = prompt("Yangi PIN-kod (4–6 raqam):"); if (!p1) return;
-  if (!/^\d{4,6}$/.test(p1)) return toast("PIN 4–6 ta raqam bo'lsin", true);
-  if (prompt("PIN'ni yana bir marta kiriting:") !== p1) return toast("PIN'lar mos kelmadi", true);
-  try { await usersApi({ action: "pin", pin: p1 }); toast("PIN saqlandi"); } catch (err) { toast(errText(err), true); }
+  const ok = await modal({ title: "PIN-kodni o'zgartirish", ok: "Saqlash",
+    body: `<div class="frow2"><label>Yangi PIN (4–6 raqam)<input name="p1" type="password" inputmode="numeric" autocomplete="off" autofocus></label>
+      <label>Yana bir marta<input name="p2" type="password" inputmode="numeric" autocomplete="off"></label></div>`,
+    onOk: async (f) => {
+      if (!/^\d{4,6}$/.test(f.p1.value)) throw new Error("PIN 4–6 ta raqam bo'lsin");
+      if (f.p1.value !== f.p2.value) throw new Error("PIN'lar mos kelmadi");
+      await usersApi({ action: "pin", pin: f.p1.value });
+    } });
+  if (ok) toast("PIN saqlandi");
 };
 
 $("#open-form").addEventListener("submit", async (e) => {
@@ -251,7 +256,9 @@ addEventListener("online", () => { S.online = true; renderPills(); flushQueue();
 addEventListener("offline", () => { S.online = false; renderPills(); });
 
 $("#pill-rate").onclick = async () => {
-  const v = prompt("1 USD necha so'm?", S.shift?.usd_rate ?? "");
+  if (!S.shift) return toast("Avval smenani oching", true);
+  const v = await uiPrompt("1 USD necha so'm?", { title: "Dollar kursi", type: "number", inputmode: "numeric", value: S.shift?.usd_rate ?? "", placeholder: "masalan 12 650",
+    hint: "Kurs shu smena uchun qo'yiladi va jurnalga yoziladi.", check: (x) => { if (!(Number(x) > 1000)) throw new Error("Kurs noto'g'ri"); } });
   if (!v) return;
   const rate = Number(String(v).replace(/\s/g, ""));
   const { error } = await sb.rpc("set_usd_rate", { p_shift: S.shift.id, p_rate: rate });
@@ -366,7 +373,10 @@ const cur = () => S.tabs[S.active];
 function tabTotals(t) {
   let sub = 0;
   for (const it of t.items) { const p = S.products.get(it.product_id); sub += (p?.price || 0) * it.qty; }
-  const disc = Math.min(t.discount || 0, sub);
+  const itemD = t.items.reduce((a, it) => a + lineDisc(it), 0);
+  const rest = sub - itemD;
+  const chekD = t.dval ? Math.min(rest, t.dkind === "pct" ? Math.round(rest * t.dval / 100) : Number(t.dval)) : Math.min(t.discount || 0, rest);
+  const disc = Math.min(itemD + chekD, sub);
   const base = sub - disc;
   const promo = !t.promo ? 0 : t.promo.kind === "percent" ? Math.round(base * Math.min(t.promo.value, 100) / 100) : Math.min(t.promo.value, base);
   return { sub, disc, promo, total: base - promo, avans: t.reservation ? Math.min(t.reservation.prepaid, base - promo) : 0 };
@@ -393,9 +403,9 @@ $("#tabs").addEventListener("keydown", (e) => {
   const t = e.target.closest(".tab[data-i]");
   if (t && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); switchTab(Number(t.dataset.i)); }
 });
-function removeTab(i) {
+async function removeTab(i) {
   const t = S.tabs[i]; if (!t) return;
-  if (t.items.length && !confirm(`${i + 1}-chekda ${t.items.length} ta tovar bor. O'chirib tashlaysizmi?`)) return;
+  if (t.items.length && !(await uiConfirm("", { title: `${i + 1}-chekni yopish`, html: `Bu chekda <b>${t.items.length}</b> xil tovar bor (${fmt(tabTotals(t).total)} so'm). Chek o'chiriladi.`, ok: "Chekni yopish", danger: true }))) return;
   S.tabs.splice(i, 1);
   if (!S.tabs.length) S.tabs.push(newTab());
   if (S.active > i || S.active >= S.tabs.length) S.active = Math.max(0, S.active - 1);
@@ -436,7 +446,8 @@ function renderCart() {
     return `<div class="ci" data-i="${i}">
       <div class="nm">${esc(p.name)}<small>${fmt(p.price)} × ${it.qty}${p.qty < it.qty ? ` · <span style="color:#B91C1C">qoldiq ${fmt(p.qty)}</span>` : ""}</small></div>
       <div class="qty"><button data-d="-1" aria-label="Kamaytirish">−</button><input value="${it.qty}" inputmode="numeric" aria-label="Soni"><button data-d="1" aria-label="Ko'paytirish">+</button></div>
-      <div class="sum">${fmt(p.price * it.qty)}</div>
+      <div class="sum">${lineDisc(it) ? `<s>${fmt(p.price * it.qty)}</s>${fmt(p.price * it.qty - lineDisc(it))}` : fmt(p.price * it.qty)}
+        <button class="disc-b ${lineDisc(it) ? "on" : ""}" data-disc title="Shu tovarga chegirma">${lineDisc(it) ? (it.dkind === "pct" ? "−" + it.dval + "%" : "−" + fmt(lineDisc(it))) : "%"}</button></div>
       <button class="del" data-del aria-label="O'chirish">×</button></div>`;
   }).join("") || `<div class="empty"><svg viewBox="0 0 24 24"><path d="M3 5v14M7 5v14M11 5v14M14 5v14M18 5v14M21 5v14"/></svg><p>Chek bo'sh</p><small>Tovarni skanerlang yoki chapdan tanlang</small></div>`;
   const tt = tabTotals(t);
@@ -459,6 +470,7 @@ function renderCart() {
 $("#cart").addEventListener("click", (e) => {
   const row = e.target.closest(".ci"); if (!row) return;
   const t = cur(); const it = t.items[Number(row.dataset.i)];
+  if (e.target.closest("[data-disc]")) return openDiscount(Number(row.dataset.i));
   if (e.target.closest("[data-del]")) t.items.splice(Number(row.dataset.i), 1);
   else if (e.target.dataset.d) { it.qty += Number(e.target.dataset.d); if (it.qty <= 0) t.items.splice(Number(row.dataset.i), 1); }
   else return;
@@ -470,9 +482,16 @@ $("#cart").addEventListener("change", (e) => {
   const t = cur(); if (n > 0) t.items[Number(row.dataset.i)].qty = n; else t.items.splice(Number(row.dataset.i), 1);
   saveTabs(); renderCart(); renderTabs();
 });
-$("#btn-clear").onclick = () => {
-  const t = cur(); if (!t.items.length) return;
-  if (confirm("Chekdagi tovarlarni tozalaysizmi?")) { t.items = []; t.discount = 0; saveTabs(); renderCart(); renderTabs(); }
+$("#btn-clear").onclick = async () => {
+  const t = cur(); if (!t.items.length) return toast("Chek allaqachon bo'sh");
+  const tt = tabTotals(t);
+  const ok = await modal({ title: "Chekni tozalash", ok: "Tozalash", danger: true,
+    body: `<div class="mdl-warn"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>
+      <div><b>${t.items.length} xil tovar, ${t.items.reduce((a, i) => a + i.qty, 0)} dona · ${fmt(tt.total)} so'm</b>
+      <p class="muted small">Chekdagi barcha tovarlar, chegirma va promo-kod olib tashlanadi. Mijoz va maslahatchi qoladi.</p></div></div>
+      <ul class="mdl-items">${t.items.slice(0, 6).map((i) => `<li><span>${esc(S.products.get(i.product_id)?.name || "?")}</span><b>× ${i.qty}</b></li>`).join("")}${t.items.length > 6 ? `<li class="muted">… yana ${t.items.length - 6} ta</li>` : ""}</ul>` });
+  if (!ok) return;
+  t.items = []; t.discount = 0; t.dkind = t.dval = null; t.promo = null; saveTabs(); renderCart(); renderTabs(); toast("Chek tozalandi");
 };
 function closeTab() {
   S.tabs.splice(S.active, 1);
@@ -480,16 +499,59 @@ function closeTab() {
   S.active = Math.min(S.active, S.tabs.length - 1);
   saveTabs(); renderTabs(); renderCart();
 }
-$("#btn-discount").onclick = () => {
-  const t = cur(); const tt = tabTotals(t);
+const lineSum = (it) => (S.products.get(it.product_id)?.price || 0) * it.qty;
+const lineDisc = (it) => { if (!it.dval) return 0; const s = lineSum(it); return Math.min(s, it.dkind === "pct" ? Math.round(s * it.dval / 100) : Number(it.dval)); };
+$("#btn-discount").onclick = () => openDiscount();
+async function openDiscount(itemIdx = null) {
+  const t = cur(); if (!t.items.length) return toast("Avval tovar qo'shing", true);
   const lim = Number((S.settings.discount_limit || {})[S.me.role] ?? 0);
-  const v = prompt(`Chegirma: summa yoki foiz (masalan 5%). Sizning limitingiz: ${lim}%`, t.discount || "");
-  if (v == null) return;
-  let d = String(v).trim().endsWith("%") ? Math.round(tt.sub * parseFloat(v) / 100) : Number(String(v).replace(/\s/g, ""));
-  if (!(d >= 0)) return;
-  if (d > Math.round(tt.sub * lim / 100)) return toast(`Limit ${lim}% dan oshdi`, true);
-  t.discount = d; saveTabs(); renderCart(); renderTabs();
-};
+  const ok = await modal({ title: "Chegirma", ok: "Qo'llash", wide: true,
+    body: `<div class="seg wide-seg" id="dc-scope"><button type="button" data-v="chek" class="${itemIdx == null ? "on" : ""}">Butun chekka</button><button type="button" data-v="item" class="${itemIdx != null ? "on" : ""}">Bitta tovarga</button></div>
+      <div id="dc-items" class="dc-items" ${itemIdx == null ? "hidden" : ""}>${t.items.map((it, i) => { const p = S.products.get(it.product_id) || {};
+        return `<label class="dc-it"><input type="radio" name="item" value="${i}" ${i === (itemIdx ?? 0) ? "checked" : ""}><span class="nm">${esc(p.name || "?")}</span><span class="muted">${it.qty} × ${fmt(p.price)}</span><b>${fmt(lineSum(it))}</b>${lineDisc(it) ? `<span class="tag low">−${fmt(lineDisc(it))}</span>` : ""}</label>`; }).join("")}</div>
+      <div class="dc-row"><div class="seg" id="dc-kind"><button type="button" data-v="pct" class="on">Foiz, %</button><button type="button" data-v="sum">Summa, so'm</button></div>
+        <input name="val" type="number" min="0" step="any" inputmode="decimal" placeholder="0" class="dc-val" autofocus></div>
+      <div class="dc-chips" id="dc-chips">${[5, 10, 15, 20, 30, 50].filter((x) => x <= lim).map((x) => `<button type="button" class="chip" data-p="${x}">${x}%</button>`).join("")}</div>
+      <div class="dc-sum"><div><span>Chegirmagacha</span><b id="dc-base">0</b></div><div><span>Chegirma</span><b id="dc-d" class="red">0</b></div><div><span>Yangi jami</span><b id="dc-new">0</b></div></div>
+      <p class="muted small">Sizning chegirma limitingiz: <b>${lim}%</b> (butun chek summasidan).</p>
+      <button type="button" class="btn link" id="dc-rm">Barcha chegirmalarni olib tashlash</button>`,
+    onOpen: (f, finish) => {
+      const st = { scope: itemIdx == null ? "chek" : "item", kind: "pct" };
+      const load = () => { const src = st.scope === "chek" ? t : t.items[Number(f.item?.value ?? 0)] || {};
+        st.kind = src.dkind || "pct"; f.val.value = src.dval || ""; $$("#dc-kind button").forEach((b) => b.classList.toggle("on", b.dataset.v === st.kind)); };
+      const calc = () => {
+        const v = Number(f.val.value) || 0; const tt = tabTotals(t);
+        let base, d;
+        if (st.scope === "chek") { base = tt.sub - t.items.reduce((a, it) => a + lineDisc(it), 0); d = Math.min(base, st.kind === "pct" ? Math.round(base * v / 100) : v); }
+        else { const it = t.items[Number(f.item.value)]; base = lineSum(it); d = Math.min(base, st.kind === "pct" ? Math.round(base * v / 100) : v); }
+        $("#dc-base").textContent = fmt(base); $("#dc-d").textContent = d ? "−" + fmt(d) : "0"; $("#dc-new").textContent = fmt(base - d);
+        st.d = d; st.v = v; return d;
+      };
+      $("#dc-scope").onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b) return; st.scope = b.dataset.v;
+        $$("#dc-scope button").forEach((x) => x.classList.toggle("on", x === b)); $("#dc-items").hidden = st.scope !== "item"; load(); calc(); };
+      $("#dc-kind").onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b) return; st.kind = b.dataset.v;
+        $$("#dc-kind button").forEach((x) => x.classList.toggle("on", x === b)); $("#dc-chips").hidden = st.kind !== "pct"; calc(); f.val.focus(); };
+      $("#dc-chips").onclick = (e) => { const b = e.target.closest("[data-p]"); if (!b) return; st.kind = "pct"; f.val.value = b.dataset.p;
+        $$("#dc-kind button").forEach((x) => x.classList.toggle("on", x.dataset.v === "pct")); calc(); };
+      $("#dc-items").onchange = () => { load(); calc(); };
+      f.val.oninput = calc;
+      $("#dc-rm").onclick = () => { t.dkind = t.dval = null; t.discount = 0; t.items.forEach((it) => { it.dkind = it.dval = null; }); finish("rm"); };
+      f._st = st; load(); calc();
+    },
+    onOk: (f) => {
+      const st = f._st; const v = Number(f.val.value) || 0;
+      if (v < 0 || (st.kind === "pct" && v > 100)) throw new Error("Qiymat noto'g'ri");
+      const target = st.scope === "chek" ? t : t.items[Number(f.item.value)];
+      const old = { k: target.dkind, v: target.dval };
+      target.dkind = v ? st.kind : null; target.dval = v || null;
+      const tt = tabTotals(t);
+      if (tt.disc > Math.round(tt.sub * lim / 100) + 1) { target.dkind = old.k; target.dval = old.v; throw new Error(`Jami chegirma ${Math.round(tt.disc * 100 / tt.sub)}% bo'ladi — limitingiz ${lim}%`); }
+      return "ok";
+    } });
+  if (!ok) return;
+  saveTabs(); renderCart(); renderTabs();
+  if (ok === "rm") toast("Chegirmalar olib tashlandi");
+}
 function renderSellers() {
   $("#seller").innerHTML = `<option value="">—</option>` + S.staff.filter((s) => ["sotuvchi", "kassir", "mudir"].includes(s.role))
     .map((s) => `<option value="${s.user_id}">${esc(s.full_name)}</option>`).join("");
@@ -501,17 +563,16 @@ $("#cust-find").onclick = findCustomer;
 $("#cust-phone").addEventListener("keydown", (e) => { if (e.key === "Enter") findCustomer(); });
 $("#cust-box").addEventListener("click", (e) => { if (e.target.id === "cust-x") { cur().customer = null; saveTabs(); renderCart(); renderTabs(); } });
 async function findCustomer() {
-  let phone = $("#cust-phone").value.replace(/[^\d+]/g, "");
-  if (!phone) return;
-  if (!phone.startsWith("+")) phone = "+998" + phone.slice(-9);
-  let { data: c } = await sb.from("customers").select("id,full_name,phone,points,debt,level").eq("phone", phone).maybeSingle();
-  if (!c) {
-    const name = prompt("Yangi mijoz. Ismi:");
-    if (name == null) return;
-    const r = await sb.rpc("upsert_customer", { p_phone: phone, p_name: name });
-    if (r.error) return toast(errText(r.error), true);
-    c = r.data;
+  const q = $("#cust-phone").value.trim();
+  const ph = normPhone(q);
+  if (/^\+998\d{9}$/.test(ph) && q.replace(/\D/g, "").length >= 9) {
+    const { data } = await sb.from("customers").select("id,full_name,phone,points,debt,level").eq("phone", ph).maybeSingle();
+    if (data) return setCustomer(data);
   }
+  const c = await pickCustomer(q);
+  if (c) setCustomer(c);
+}
+function setCustomer(c) {
   cur().customer = { id: c.id, full_name: c.full_name, phone: c.phone, points: c.points, debt: c.debt, level: c.level };
   saveTabs(); renderCart(); renderTabs(); qEl.focus();
 }
@@ -605,7 +666,7 @@ pf.addEventListener("submit", async (e) => {
   };
   $("#pay-ok").disabled = true;
   const tt0 = tabTotals(t);
-  const snapshot = { ...t, promo_disc: tt0.promo, items: t.items.map((i) => ({ ...i, name: S.products.get(i.product_id)?.name, price: S.products.get(i.product_id)?.price, warranty: S.products.get(i.product_id)?.warranty_months })) };
+  const snapshot = { ...t, discount: tt0.disc, promo_disc: tt0.promo, items: t.items.map((i) => ({ ...i, disc: lineDisc(i), name: S.products.get(i.product_id)?.name, price: S.products.get(i.product_id)?.price, warranty: S.products.get(i.product_id)?.warranty_months })) };
   try {
     const { data, error } = await sb.rpc("sell", { p: payload });
     if (error) throw error;
@@ -663,10 +724,15 @@ function printArea() {
   fr.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
   document.body.appendChild(fr);
   const css = new URL("style.css", location.href).href;
+  const T = S.settings?.receipt_template || {}; const lbl = area.classList.contains("lbl-mode");
+  const fs = { s: 10, m: 11.5, l: 13 }[T.font || "m"];
+  const wcss = lbl ? "" : Number(T.width) === 58
+    ? `@media print{@page{size:58mm auto;margin:0}#print-area{width:50mm!important;padding:1.5mm 2mm!important;font-size:${fs - 1}px!important}}`
+    : `@media print{@page{size:80mm auto;margin:0}#print-area{width:72mm!important;font-size:${fs}px!important}}`;
   const d = fr.contentDocument;
   d.open();
   d.write(`<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="${css}">
-    <style>html,body{background:#fff!important;height:auto!important;overflow:visible!important}</style></head>
+    <style>html,body{background:#fff!important;height:auto!important;overflow:visible!important}${wcss}</style></head>
     <body><div id="print-area" class="${area.className}">${area.innerHTML}</div></body></html>`);
   d.close();
   let done = false;
@@ -715,7 +781,8 @@ async function loadKirim() {
         <span>${ready ? "" : `<span class="badge red">iBox'da yakunlanmagan</span>`} ${missing ? `<span class="badge red">tovar bazada yo'q</span>` : ""} <b>${fmt(d.total)} so'm</b></span></div>
       <table><tr><th>Tovar</th><th>Soni</th><th>Narx</th></tr>
       ${d.ibox_shipment_items.map((i) => `<tr><td>${esc(i.name)}</td><td>${fmt(i.qty)}</td><td>${fmt(i.price)}</td></tr>`).join("")}</table>
-      <div class="row end"><button class="btn primary" data-accept="${d.ibox_id}" ${ready && !missing ? "" : "disabled"}>Sanab tekshirdim — qabul qilish</button></div>
+      <div class="kirim-f">${!ready ? `<p class="hint">iBox'da bu hujjat hali yakunlanmagan. Optomda hujjatni yakunlang ("Завершить") — 5–10 daqiqada bu tugma o'zi ochiladi.</p>` : missing ? `<p class="hint">Hujjatdagi ba'zi tovarlar kassa bazasida yo'q — iBox sinxroni ularni olib kelishini kuting.</p>` : `<span></span>`}
+        <button class="btn primary" data-accept="${d.ibox_id}" ${ready && !missing ? "" : "disabled"}>Sanab tekshirdim — qabul qilish</button></div>
     </div>`;
   }).join("");
 }
@@ -730,7 +797,7 @@ $("#kirim-list").addEventListener("click", async (e) => {
 
 // ---------------- smena ----------------
 async function loadSmena() {
-  const box = $("#smena-sum");
+  const box = $("#smena-sum"); fillIncMethods();
   if (!S.shift) return (box.innerHTML = `<p class="muted">Ochiq smena yo'q</p>`);
   const { data: s, error } = await sb.rpc("shift_summary", { p_shift: S.shift.id });
   if (error) return (box.innerHTML = `<p class="err">${esc(errText(error))}</p>`);
@@ -739,9 +806,24 @@ async function loadSmena() {
     <div class="kv">${kv("Cheklar", s.receipts)}${kv("Savdo", fmt(s.total))}${kv("Naqd", fmt(s.naqd))}
     ${(s.by_type || []).map((x) => kv(esc(x.name), fmt(x.sum))).join("")}${kv("Dollar", "$" + fmt(s.usd_given) + " (" + fmt(s.usd_uzs) + ")")}${kv("Ball", fmt(s.ball))}${kv("Qarzga sotildi", fmt(s.nasiya))}
     ${kv("Qarz to'landi", fmt(s.debt_paid || 0))}${kv("Qaytarildi", (s.returns_count || 0) + " ta · −" + fmt(s.returns || 0))}
-    ${kv("Xarajatlar", "−" + fmt(s.expenses))}${kv("Inkassatsiya", "−" + fmt(s.cash_out_uzs) + " / $" + fmt(s.cash_out_usd))}
+    ${kv("Kassaga kirim", "+" + fmt(s.incomes || 0))}${kv("Xarajatlar", "−" + fmt(s.expenses))}${kv("Inkassatsiya", "−" + fmt(s.cash_out_uzs) + " / $" + fmt(s.cash_out_usd))}
     ${kv("Kutilgan naqd so'm", fmt(s.expected_uzs))}${kv("Kutilgan dollar", "$" + fmt(s.expected_usd))}</div>`;
 }
+function fillIncMethods() { $("#inc-form").method.innerHTML = moneyMethods().map((m) => `<option value="${m.code}">${esc(m.name)}</option>`).join(""); }
+$("#inc-form").addEventListener("change", (e) => {
+  if (e.target.name !== "category") return; const q = e.target.value === "qarz";
+  $("#inc-form .inc-money").hidden = q; $("#inc-btn").textContent = q ? "Mijozni tanlash va qarzni olish" : "Kirimni saqlash";
+});
+$("#inc-form").addEventListener("submit", async (e) => {
+  e.preventDefault(); const f = e.target; if (!needShift()) return;
+  if (f.category.value === "qarz") return $("#btn-debt").click();
+  const amount = Number(f.amount.value); if (!(amount > 0)) return toast("Summani kiriting", true);
+  const ok = await uiConfirm("", { title: "Kassaga kirim", html: `<b>${fmt(amount)} so'm</b> · ${esc(typeName(f.method.value))}<br>${esc(f.category.value)}${f.note.value ? " — " + esc(f.note.value) : ""}`, ok: "Saqlash" });
+  if (!ok) return;
+  const { error } = await sb.rpc("add_income", { p_shift: S.shift.id, p_category: f.category.value, p_method: f.method.value, p_amount: amount, p_note: f.note.value || null });
+  if (error) return toast(errText(error), true);
+  f.reset(); fillIncMethods(); toast("Kirim yozildi"); loadSmena();
+});
 $("#exp-form").addEventListener("submit", async (e) => {
   e.preventDefault(); const f = e.target;
   const { error } = await sb.rpc("add_expense", { p_shift: S.shift.id, p_category: f.category.value, p_note: f.note.value, p_amount: Number(f.amount.value) });
@@ -757,10 +839,10 @@ $("#out-form").addEventListener("submit", async (e) => {
 $("#close-form").addEventListener("submit", async (e) => {
   e.preventDefault(); const f = e.target;
   if (queue().length) return toast("Avval navbatdagi cheklar yuborilsin (internetni tekshiring)", true);
-  if (S.tabs.some((t) => t.items.length) && !confirm("Ochiq cheklar bor. Baribir smenani yopasizmi?")) return;
+  if (S.tabs.some((t) => t.items.length) && !(await uiConfirm("Ochiq cheklarda tovarlar bor. Baribir smenani yopasizmi?", { title: "Smenani yopish", ok: "Smenani yopish", danger: true }))) return;
   const { data, error } = await sb.rpc("close_shift", { p_shift: S.shift.id, p_counted_uzs: Number(f.uzs.value), p_counted_usd: Number(f.usd.value), p_note: f.note.value });
   if (error) return toast(errText(error), true);
-  alert(`Smena yopildi.\nSo'm farqi: ${fmt(data.diff_uzs)}\nDollar farqi: $${fmt(data.diff_usd)}`);
+  await uiAlert("Smena yopildi", `<div class="dc-sum"><div><span>So'm farqi</span><b class="${data.diff_uzs ? "red" : ""}">${fmt(data.diff_uzs)}</b></div><div><span>Dollar farqi</span><b class="${data.diff_usd ? "red" : ""}">$${fmt(data.diff_usd)}</b></div></div>`);
   localStorage.removeItem(tabsKey()); location.reload();
 });
 
@@ -821,10 +903,10 @@ $("#u-list").addEventListener("click", async (e) => {
   const tr = e.target.closest("[data-u]"); if (!tr) return;
   try {
     if (e.target.closest("[data-pw]")) {
-      const pw = prompt("Yangi parol (kamida 6 belgi):"); if (!pw) return;
+      const pw = await uiPrompt("Yangi parol (kamida 6 belgi)", { title: "Parolni o'zgartirish", type: "password", check: (x) => { if (x.length < 6) throw new Error("Kamida 6 belgi"); } }); if (!pw) return;
       await usersApi({ action: "password", user_id: tr.dataset.u, password: pw }); toast("Parol o'zgartirildi");
     } else if (e.target.closest("[data-pin]")) {
-      const pin = prompt("Yangi PIN-kod (4–6 raqam):"); if (!pin) return;
+      const pin = await uiPrompt("Yangi PIN-kod (4–6 raqam)", { title: "PIN o'rnatish", type: "password", inputmode: "numeric", check: (x) => { if (!/^\d{4,6}$/.test(x)) throw new Error("PIN 4–6 ta raqam bo'lsin"); } }); if (!pin) return;
       await usersApi({ action: "pin", user_id: tr.dataset.u, pin }); toast("PIN o'rnatildi");
     } else if (e.target.dataset.actToggle !== undefined) {
       await usersApi({ action: "update", user_id: tr.dataset.u, active: e.target.dataset.actToggle === "1" }); loadAdmin();
@@ -866,6 +948,76 @@ function initDates(form) {
 }
 const fval = (f) => ({ from: f.from.value || todayStr(), to: f.to.value || todayStr(), filial: f.filial?.value ? Number(f.filial.value) : null });
 const d2 = $("#dlg2");
+// ================= OYNALAR (modal) =================
+const mdl = $("#mdl"); let MDL_ID = 0;
+function modal({ title, body, ok = "Saqlash", cancel = "Bekor qilish", danger = false, wide = false, onOpen, onOk }) {
+  return new Promise((resolve) => {
+    const id = ++MDL_ID; let done = false;
+    const f = $("#mdl-f"), okB = $("#mdl-ok"), cB = $("#mdl-c");
+    $("#mdl-t").textContent = title; $("#mdl-b").innerHTML = body; $("#mdl-err").textContent = "";
+    okB.textContent = ok || ""; okB.hidden = ok === null; okB.className = "btn big " + (danger ? "danger" : "primary"); okB.disabled = false;
+    cB.textContent = cancel || ""; cB.hidden = cancel === null;
+    mdl.classList.toggle("wide", !!wide);
+    const finish = (v) => { if (done || id !== MDL_ID) return; done = true; if (mdl.open) mdl.close(); resolve(v); };
+    f.onsubmit = async (e) => {
+      e.preventDefault(); $("#mdl-err").textContent = "";
+      try { okB.disabled = true; const v = onOk ? await onOk(f, finish) : true; if (v !== false) finish(v === undefined ? true : v); }
+      catch (err) { $("#mdl-err").textContent = errText(err); }
+      finally { okB.disabled = false; }
+    };
+    cB.onclick = $("#mdl-x").onclick = () => finish(null);
+    mdl.onclose = () => { if (id === MDL_ID && !mdl.open) finish(null); };
+    if (!mdl.open) mdl.showModal();
+    onOpen?.(f, finish);
+    setTimeout(() => (f.querySelector("[autofocus]") || f.querySelector("#mdl-b input:not([type=hidden]):not([type=checkbox]):not([type=radio]),#mdl-b select"))?.focus(), 30);
+  });
+}
+const uiConfirm = (text, o = {}) => modal({ title: o.title || "Tasdiqlang", body: `<p class="mdl-text">${o.html || esc(text)}</p>`, ok: o.ok || "Ha, davom etish", cancel: o.cancel || "Bekor qilish", danger: o.danger }).then((v) => !!v);
+const uiAlert = (title, html) => modal({ title, body: html, ok: "Yopish", cancel: null });
+const uiPrompt = (label, o = {}) => modal({ title: o.title || label, ok: o.ok || "Saqlash",
+  body: `<label>${esc(label)}<input name="v" type="${o.type || "text"}" ${o.inputmode ? `inputmode="${o.inputmode}"` : ""} value="${esc(o.value ?? "")}" placeholder="${esc(o.placeholder || "")}" autocomplete="off" autofocus></label>${o.hint ? `<p class="muted small">${o.hint}</p>` : ""}`,
+  onOk: (f) => { const v = f.v.value.trim(); if (!v) throw new Error("Qiymatni kiriting"); if (o.check) o.check(v); return v; } });
+const normPhone = (s) => { let p = String(s || "").replace(/[^\d+]/g, ""); if (!p) return ""; if (!p.startsWith("+")) p = "+998" + p.slice(-9); return p; };
+// Mijozni ism yoki telefon bo'yicha topish / yangi qo'shish
+function pickCustomer(q0 = "", title = "Mijozni tanlash") {
+  let found = [];
+  return modal({ title, ok: null, cancel: "Yopish", wide: true,
+    body: `<div class="cp-search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="cp-q" placeholder="Ism yoki telefon raqami…" value="${esc(q0)}" autocomplete="off" autofocus></div>
+      <div id="cp-list" class="cp-list"></div>
+      <details class="cp-new" id="cp-new"><summary>+ Yangi mijoz qo'shish</summary>
+        <div class="frow" style="margin-top:12px"><label>Telefon<input id="cp-ph" inputmode="tel" placeholder="+998 90 123 45 67"></label>
+        <label>Ism familiya<input id="cp-nm"></label><button type="button" class="btn primary" id="cp-add">Qo'shish</button></div></details>`,
+    onOpen: (f, finish) => {
+      const list = $("#cp-list");
+      const show = () => { list.innerHTML = found.length ? found.map((c, i) => `<button type="button" class="cp-it" data-i="${i}">
+          <span class="ava">${esc(initials(c.full_name))}</span><span class="cp-t"><b>${esc(c.full_name || "—")}</b><small>${esc(c.phone || "")}</small></span>
+          <span class="cp-m">${c.level ? `<span class="tag">${esc(c.level)}</span>` : ""}${Number(c.points) ? `<span class="tag">${fmt(c.points)} ball</span>` : ""}${Number(c.debt) ? `<span class="tag out">qarz ${fmt(c.debt)}</span>` : ""}</span></button>`).join("")
+          : `<div class="empty"><p>Mijoz topilmadi</p><small>Pastdan yangi mijoz qo'shing</small></div>`; };
+      const run = async () => {
+        const q = $("#cp-q").value.trim(); if (q.length < 2) { found = []; list.innerHTML = `<p class="muted small">Kamida 2 ta belgi yozing</p>`; return; }
+        const digits = q.replace(/\D/g, "");
+        let req = sb.from("customers").select("id,full_name,phone,points,debt,level").limit(20);
+        req = digits.length >= 3 && digits.length >= q.replace(/\s/g, "").length - 1 ? req.ilike("phone", `%${digits.slice(-9)}%`) : req.ilike("full_name", `%${q.replace(/[%,()]/g, " ")}%`);
+        const { data, error } = await req.order("full_name");
+        if (error) return (list.innerHTML = `<p class="err">${esc(errText(error))}</p>`);
+        found = data || []; show();
+        if (!found.length) { $("#cp-new").open = true; if (digits.length >= 7) $("#cp-ph").value = q; else $("#cp-nm").value = q; }
+      };
+      let tm; $("#cp-q").oninput = () => { clearTimeout(tm); tm = setTimeout(run, 250); };
+      $("#cp-q").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); if (found.length === 1) finish(found[0]); else run(); } };
+      list.onclick = (e) => { const b = e.target.closest("[data-i]"); if (b) finish(found[Number(b.dataset.i)]); };
+      $("#cp-add").onclick = async () => {
+        const ph = normPhone($("#cp-ph").value), nm = $("#cp-nm").value.trim();
+        if (ph.length < 13) return ($("#mdl-err").textContent = "Telefon raqamini to'liq kiriting");
+        if (!nm) return ($("#mdl-err").textContent = "Ismni kiriting");
+        const r = await sb.rpc("upsert_customer", { p_phone: ph, p_name: nm });
+        if (r.error) return ($("#mdl-err").textContent = errText(r.error));
+        finish(r.data);
+      };
+      if (q0) run(); else list.innerHTML = `<p class="muted small">Ism yoki telefon raqamini yozing</p>`;
+    } }).then((c) => (c && c.id ? c : null));
+}
 function openD2(title, html) { $("#d2-title").textContent = title; $("#d2-body").innerHTML = html; d2.showModal(); }
 $("#d2-x").onclick = () => d2.close();
 const dt = (x) => new Date(x).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -876,10 +1028,7 @@ const moneyMethods = () => [{ code: "naqd", name: "Naqd" }, ...activeTypes()];
 $("#btn-debt").onclick = async () => {
   let c = cur().customer;
   if (!c) {
-    let phone = prompt("Mijoz telefon raqami:"); if (!phone) return;
-    phone = phone.replace(/[^\d+]/g, ""); if (!phone.startsWith("+")) phone = "+998" + phone.slice(-9);
-    const { data } = await sb.from("customers").select("id,full_name,phone,points,debt").eq("phone", phone).maybeSingle();
-    if (!data) return toast("Mijoz topilmadi", true);
+    const data = await pickCustomer("", "Qarzini to'laydigan mijoz"); if (!data) return;
     c = data;
   }
   openDebt(c);
@@ -1009,17 +1158,17 @@ $("#qt-nochek").onclick = () => {
   QT = { mode: "tovar", items: [], customer: null };
   const f = $("#qt-form"); f.hidden = false;
   f.innerHTML = `<h2>Cheksiz qaytarish (tovar bo'yicha)</h2>
-    <div class="row gap wrap end"><label class="grow">Tovar (shtrix-kod yoki nomi)<input id="qt-q" autocomplete="off"></label>
-      <label>Mijoz telefoni (ixtiyoriy)<input id="qt-phone" placeholder="+998…"></label><button type="button" class="btn" id="qt-cust">Topish</button></div>
+    <div class="qt-top"><label>Tovar (shtrix-kod yoki nomi)<input id="qt-q" autocomplete="off" placeholder="Skanerlang yoki nomini yozing"></label>
+      <label>Mijoz (ixtiyoriy)<input id="qt-phone" placeholder="Ism yoki telefon"></label><button type="button" class="btn" id="qt-cust">Topish</button></div>
     <div id="qt-sugg" class="row gap wrap"></div><div id="qt-custbox" class="muted"></div>
     <table class="tbl" id="qt-items"></table>
-    <div class="row gap wrap end">${reasonField()}${methodSelect(false)}</div>
+    <div class="qt-bot">${reasonField()}${methodSelect(false)}</div>
     <div class="change">Qaytariladi: <b id="qt-sum">0</b> so'm</div>
     <div class="row end gap"><button type="button" class="btn" id="qt-cancel">Bekor</button><button class="btn primary big">Qaytarishni tasdiqlash</button></div>`;
   renderQtItems(); $("#qt-q").focus();
 };
 function renderQtItems() {
-  $("#qt-items").innerHTML = `<tr><th>Tovar</th><th>Soni</th><th>Narx</th><th class="r">Summa</th><th></th></tr>` + QT.items.map((i, k) =>
+  $("#qt-items").innerHTML = !QT.items.length ? `<tr><td class="muted" style="padding:18px 8px;text-align:center">Qaytariladigan tovarni yuqoridan qidirib qo'shing</td></tr>` : `<tr><th>Tovar</th><th>Soni</th><th>Narx</th><th class="r">Summa</th><th></th></tr>` + QT.items.map((i, k) =>
     `<tr><td>${esc(i.name)}</td><td><input type="number" min="1" value="${i.qty}" data-q="${k}" style="width:70px"></td>
      <td><input type="number" min="0" value="${i.price}" data-p="${k}" style="width:110px"></td><td class="r">${fmt(i.qty * i.price)}</td>
      <td><button type="button" class="btn link" data-rm="${k}">✕</button></td></tr>`).join("");
@@ -1048,10 +1197,8 @@ $("#qt-form").addEventListener("click", async (e) => {
   }
   if (t.dataset.rm !== undefined) { QT.items.splice(Number(t.dataset.rm), 1); renderQtItems(); }
   if (t.id === "qt-cust") {
-    let phone = $("#qt-phone").value.replace(/[^\d+]/g, ""); if (!phone) return;
-    if (!phone.startsWith("+")) phone = "+998" + phone.slice(-9);
-    const { data } = await sb.from("customers").select("id,full_name,phone,debt").eq("phone", phone).maybeSingle();
-    QT.customer = data || null;
+    const data = await pickCustomer($("#qt-phone").value.trim(), "Qaytaruvchi mijoz"); if (!data) return;
+    QT.customer = data; $("#qt-phone").value = data.full_name;
     $("#qt-custbox").textContent = data ? `${data.full_name} · qarzi ${fmt(data.debt)}` : "Mijoz topilmadi";
     const sel = $("#qt-form").method;
     if (data && Number(data.debt) > 0 && ![...sel.options].some((o) => o.value === "qarz")) sel.insertAdjacentHTML("beforeend", `<option value="qarz">Mijoz qarzidan ayirish</option>`);
@@ -1076,7 +1223,7 @@ $("#qt-form").addEventListener("submit", async (e) => {
   else items = QT.items.map((i) => ({ product_id: i.product_id, qty: i.qty, price: i.price, name: i.name }));
   if (!items.length) return toast("Qaytariladigan tovar soni kiritilmagan", true);
   const sum = qtCalc();
-  if (!confirm(`${fmt(sum)} so'mlik tovar qaytariladi (${typeName(f.method.value === "qarz" ? "nasiya" : f.method.value)}). Tasdiqlaysizmi?`)) return;
+  if (!(await uiConfirm("", { title: "Qaytarishni tasdiqlash", html: `<b>${fmt(sum)} so'm</b>lik tovar qaytariladi.<br>Usul: <b>${esc(f.method.value === "qarz" ? "Mijoz qarzidan ayirish" : typeName(f.method.value))}</b>`, ok: "Tasdiqlash" }))) return;
   const p = { client_uuid: uuid(), shift_id: S.shift.id, receipt_id: QT.r?.id ?? null, customer_id: QT.customer?.id ?? null,
     method: f.method.value, reason, items: items.map(({ name, ...x }) => (QT.mode === "chek" ? { receipt_item_id: x.receipt_item_id, qty: x.qty } : x)) };
   const { data, error } = await sb.rpc("do_return", { p });
@@ -1265,7 +1412,7 @@ $("#side-tg").onclick = () => {
 
 // app2.js (ombor, mijozlar, tahlil, shablon) uchun ichki funksiyalar
 window.KP = Object.assign(window.KP || {}, { S, sb, $, $$, esc, fmt, toast, errText, uuid, can, cur, saveTabs, renderCart, renderTabs, newTab,
-  tabTotals, typeName, activeTypes, moneyMethods, openD2, d2, todayStr, ensureFilials, initDates, fval, dt, needShift, printSlip, printArea, search,
+  tabTotals, typeName, activeTypes, moneyMethods, openD2, d2, todayStr, ensureFilials, initDates, fval, dt, needShift, printSlip, printArea, search, modal, uiConfirm, uiPrompt, uiAlert, pickCustomer, normPhone, lineDisc,
   closeTab, goPage, addToCart, loadCatalog, openReceipt, openDebt, switchTab, MAX_TABS, renderGrid: () => renderGrid(qEl.value), getFilials: () => FILIALS });
 
 // ---------------- klaviatura ----------------

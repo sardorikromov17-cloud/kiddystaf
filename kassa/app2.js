@@ -110,13 +110,36 @@ function shrinkImage(file, maxW, gray, type = "image/png", q = 0.8) {
 // ================= KASSA: promo-kod va bron =================
 $("#btn-promo").onclick = async () => {
   const t = K.cur(); if (!t.items.length) return toast("Avval tovar qo'shing", true);
-  const code = prompt("Promo-kod (Kiddy TV, tug'ilgan kun yoki aksiya):", t.promo?.code || ""); if (!code) return;
-  const tt = K.tabTotals({ ...t, promo: null });
-  const { data, error } = await sb.rpc("promo_check", { p_code: code, p_sum: tt.total });
-  if (error) return toast(errText(error), true);
-  t.promo = { code: data.code, kind: data.kind, value: Number(data.value) };
+  const base = K.tabTotals({ ...t, promo: null }).total; let checked = null;
+  const SRC = { kiddytv: "Kiddy TV", birthday: "Tug'ilgan kun", manual: "Aksiya" };
+  const res = await K.modal({ title: "Promo-kod", ok: "Qo'llash",
+    body: `<p class="muted small">Kiddy TV yulduzlari, tug'ilgan kun tabrigi yoki aksiya kodi. Chek summasi: <b>${fmt(base)} so'm</b></p>
+      <div class="pc-row"><input name="code" class="pc-code" placeholder="KOD" value="${esc(t.promo?.code || "")}" autocomplete="off" autocapitalize="characters" autofocus>
+        <button type="button" class="btn" id="pc-check">Tekshirish</button></div>
+      <div id="pc-res"></div>
+      ${t.promo ? `<button type="button" class="btn link" id="pc-rm">Promo-kodni olib tashlash (${esc(t.promo.code)})</button>` : ""}`,
+    onOpen: (f, finish) => {
+      const check = async () => {
+        const code = f.code.value.trim().toUpperCase(); if (!code) return null;
+        $("#pc-res").innerHTML = `<p class="muted small">Tekshirilmoqda…</p>`;
+        const { data, error } = await sb.rpc("promo_check", { p_code: code, p_sum: base });
+        if (error) { checked = null; $("#pc-res").innerHTML = `<div class="pc-card bad"><b>Kod ishlamaydi</b><span>${esc(errText(error))}</span></div>`; return null; }
+        checked = data;
+        $("#pc-res").innerHTML = `<div class="pc-card ok"><div><b>${esc(data.code)}</b><span>${esc(SRC[data.source] || "Promo")} · ${data.kind === "percent" ? data.value + "%" : fmt(data.value) + " so'm"}</span></div>
+          <div class="r"><small>Chegirma</small><b>−${fmt(data.discount)}</b><small>Yangi jami ${fmt(base - data.discount)}</small></div></div>`;
+        return data;
+      };
+      $("#pc-check").onclick = check;
+      f.code.oninput = () => { f.code.value = f.code.value.toUpperCase(); checked = null; $("#pc-res").innerHTML = ""; };
+      $("#pc-rm")?.addEventListener("click", () => finish("rm"));
+      f._check = check;
+      if (t.promo) check();
+    },
+    onOk: async (f) => { const d = checked || (await f._check()); if (!d) throw new Error("Avval to'g'ri kod kiriting"); return d; } });
+  if (!res) return;
+  if (res === "rm") t.promo = null;
+  else { t.promo = { code: res.code, kind: res.kind, value: Number(res.value) }; toast(`Promo-kod qo'llandi: −${fmt(res.discount)}`); }
   K.saveTabs(); K.renderCart(); K.renderTabs();
-  toast(`Promo-kod qo'llandi: −${fmt(data.discount)}${data.source === "kiddytv" ? " (Kiddy TV)" : ""}`);
 };
 $("#promo-x").onclick = () => { const t = K.cur(); t.promo = null; K.saveTabs(); K.renderCart(); K.renderTabs(); };
 
@@ -259,8 +282,13 @@ $("#mj-bron").addEventListener("click", async (e) => {
   const prepaid = Number(c.dataset.prepaid);
   if (prepaid && !K.needShift()) return;
   let method = "naqd";
-  if (prepaid) { method = prompt(`Avans ${fmt(prepaid)} so'm qaytariladi. Usul (${K.moneyMethods().map((m) => m.code).join(", ")}):`, "naqd"); if (!method) return; }
-  else if (!confirm("Bron bekor qilinsinmi? Tovar qoldiqqa qaytadi.")) return;
+  if (prepaid) {
+    method = await K.modal({ title: "Bronni bekor qilish", ok: "Bekor qilish va pulni qaytarish", danger: true,
+      body: `<p class="mdl-text">Avans <b>${fmt(prepaid)} so'm</b> mijozga qaytariladi, tovar qoldiqqa qaytadi.</p>
+        <label>Pul qaytarish usuli<select name="m">${K.moneyMethods().map((m) => `<option value="${m.code}">${esc(m.name)}</option>`).join("")}</select></label>`,
+      onOk: (f) => f.m.value });
+    if (!method) return;
+  } else if (!(await K.uiConfirm("Bron bekor qilinadi, tovar qoldiqqa qaytadi.", { title: "Bronni bekor qilish", ok: "Bekor qilish", danger: true }))) return;
   const { error } = await sb.rpc("reservation_cancel", { p_id: Number(c.dataset.rcancel), p_shift: S.shift?.id ?? null, p_refund_method: method });
   if (error) return toast(errText(error), true);
   toast("Bron bekor qilindi"); loadReservations(); K.loadCatalog();
@@ -353,7 +381,7 @@ async function loadInv() {
       : `<div class="card muted">Ochiq inventarizatsiya yo'q.</div>`) + histHtml;
     $("#inv-start")?.addEventListener("submit", async (e) => {
       e.preventDefault(); const f = e.target;
-      if (f.kind.value === "full" && !confirm("To'liq inventarizatsiya: sanalmagan tovarlar qoldig'i 0 ga tushadi. Boshlaymizmi?")) return;
+      if (f.kind.value === "full" && !(await K.uiConfirm("To'liq inventarizatsiyada sanalmagan tovarlar qoldig'i 0 ga tushadi.", { title: "To'liq inventarizatsiya", ok: "Boshlash" }))) return;
       const { error } = await sb.rpc("inv_start", { p_kind: f.kind.value, p_note: f.note.value });
       if (error) return toast(errText(error), true); loadInv();
     });
@@ -370,18 +398,18 @@ async function loadInv() {
     </div><div class="card" id="inv-items"></div>` + histHtml;
   productPicker("#inv-q", "#inv-sugg", async (p) => {
     let qty = 1, mode = "add";
-    if ($("#inv-set").checked) { const v = prompt(`${p.name}: sanalgan son`); if (v == null) return; qty = Number(v); mode = "set"; }
+    if ($("#inv-set").checked) { const v = await K.uiPrompt("Sanalgan son", { title: p.name, type: "number", inputmode: "numeric" }); if (v == null) return; qty = Number(v); mode = "set"; }
     const { data, error } = await sb.rpc("inv_count", { p_inv: open.id, p_product: p.id, p_qty: qty, p_mode: mode });
     if (error) return toast(errText(error), true);
     toast(`${p.name}: ${fmt(data)} dona`); beep(); loadInvItems();
   });
   $("#inv-finish")?.addEventListener("click", async () => {
-    if (!confirm("Inventarizatsiya yakunlanadi va qoldiqlar sanalgan songa o'zgaradi. Davom etamizmi?")) return;
+    if (!(await K.uiConfirm("Inventarizatsiya yakunlanadi va qoldiqlar sanalgan songa o'zgaradi.", { title: "Inventarizatsiyani yakunlash", ok: "Yakunlash" }))) return;
     const { data, error } = await sb.rpc("inv_finish", { p_inv: open.id });
     if (error) return toast(errText(error), true);
     toast(`Yakunlandi: ${data.changed} ta tovar o'zgardi, farq ${fmt(data.diff_sum)} so'm`); await K.loadCatalog(); loadInv();
   });
-  $("#inv-cancel")?.addEventListener("click", async () => { if (!confirm("Bekor qilinsinmi? Sanalganlar saqlanmaydi.")) return;
+  $("#inv-cancel")?.addEventListener("click", async () => { if (!(await K.uiConfirm("Sanalganlar saqlanmaydi.", { title: "Inventarizatsiyani bekor qilish", ok: "Bekor qilish", danger: true }))) return;
     const { error } = await sb.rpc("inv_cancel", { p_inv: open.id }); if (error) return toast(errText(error), true); loadInv(); });
   $("#inv-xls").onclick = () => exportTables("Inventarizatsiya " + open.id, $$("#inv-items table").map((el) => ({ el, name: "Sanash" })));
   $("#inv-q").focus(); loadInvItems();
@@ -400,7 +428,7 @@ async function loadInvItems() {
 }
 $("#om-inv").addEventListener("click", async (e) => {
   const b = e.target.closest("[data-fix]"); if (!b || !INV) return;
-  const v = prompt("To'g'ri son:"); if (v == null) return;
+  const v = await K.uiPrompt("To'g'ri son", { title: "Sonni tuzatish", type: "number", inputmode: "numeric" }); if (v == null) return;
   const { error } = await sb.rpc("inv_count", { p_inv: INV.id, p_product: Number(b.dataset.fix), p_qty: Number(v), p_mode: "set" });
   if (error) return toast(errText(error), true); loadInvItems();
 });
@@ -450,7 +478,7 @@ $("#om-kochir").addEventListener("input", (e) => { if (e.target.dataset.trq) TR_
 $("#om-kochir").addEventListener("click", async (e) => {
   const rm = e.target.closest("[data-trrm]"); if (rm) { TR_ITEMS.splice(Number(rm.dataset.trrm), 1); return renderTrItems(); }
   const c = e.target.closest("[data-trcancel]");
-  if (c) { if (!confirm("Ko'chirish bekor qilinsinmi? Tovar jo'natgan filialga qaytadi.")) return;
+  if (c) { if (!(await K.uiConfirm("Tovar jo'natgan filialga qaytadi.", { title: "Ko'chirishni bekor qilish", ok: "Bekor qilish", danger: true }))) return;
     const { error } = await sb.rpc("transfer_cancel", { p_id: Number(c.dataset.trcancel) }); if (error) return toast(errText(error), true); return loadTransfers(); }
   const r = e.target.closest("[data-recv]"); if (!r) return;
   const { data: t } = await sb.from("transfers").select("id,transfer_items(product_id,name,qty)").eq("id", Number(r.dataset.recv)).single();
@@ -511,7 +539,7 @@ $("#om-chiqim").addEventListener("click", async (e) => {
   if (ph) { e.preventDefault(); const { data } = await sb.from("writeoffs").select("photo").eq("id", Number(ph.dataset.photo)).single(); return K.openD2("Rasm", `<img src="${esc(data.photo)}" style="max-width:100%">`); }
   const b = e.target.closest("[data-wo]"); if (!b) return;
   const ok = b.dataset.ok === "1";
-  if (!confirm(ok ? "Tovar qoldiqdan chiqariladi. Tasdiqlaysizmi?" : "So'rov rad etilsinmi?")) return;
+  if (!(await K.uiConfirm(ok ? "Tovar qoldiqdan chiqariladi." : "Hisobdan chiqarish so'rovi rad etiladi.", { title: ok ? "Hisobdan chiqarish" : "So'rovni rad etish", ok: ok ? "Tasdiqlash" : "Rad etish", danger: !ok }))) return;
   const { error } = await sb.rpc("writeoff_decide", { p_id: Number(b.dataset.wo), p_approve: ok });
   if (error) return toast(errText(error), true); toast(ok ? "Hisobdan chiqarildi" : "Rad etildi"); await K.loadCatalog(); loadWriteoffs();
 });
@@ -578,7 +606,7 @@ async function receiptHtml(t, c, id, pts, opt = {}) {
     <div class="r-c">Chek ${id ? "#" + id : "(offlayn)"} · ${date.toLocaleString("ru-RU")}</div>
     <div class="r-c">Kassir: ${esc(opt.cashier || S.me?.full_name || "")}</div>
     <div class="r-hr"></div>
-    ${t.items.map((i) => `<div>${esc(i.name)}</div><div class="r-row"><span>${i.qty} × ${fmt(i.price)}</span><span>${fmt(i.qty * i.price)}</span></div>`).join("")}
+    ${t.items.map((i) => `<div>${esc(i.name)}</div><div class="r-row"><span>${i.qty} × ${fmt(i.price)}</span><span>${fmt(i.qty * i.price)}</span></div>${i.disc ? `<div class="r-row r-sm"><span>  chegirma</span><span>−${fmt(i.disc)}</span></div>` : ""}`).join("")}
     <div class="r-hr"></div>
     ${disc ? `<div class="r-row"><span>Chegirma</span><span>−${fmt(disc)}</span></div>` : ""}
     ${promo ? `<div class="r-row"><span>Promo ${esc(t.promo?.code || "")}</span><span>−${fmt(promo)}</span></div>` : ""}
@@ -608,6 +636,7 @@ K.adminHooks.shablon = () => {
   const f = $("#tp-form");
   f.header.value = TPL.header || ""; f.footer.value = TPL.footer || ""; f.rate_qr.checked = TPL.rate_qr !== false;
   f.bg_opacity.value = TPL.bg_opacity ?? 0.08; TPL.qr ||= [];
+  f.width.value = String(TPL.width || 80); f.font.value = TPL.font || "m";
   renderTplQr(); tplPreview();
 };
 function renderTplQr() {
@@ -619,16 +648,18 @@ async function tplPreview() {
   const saved = S.settings.receipt_template; S.settings.receipt_template = TPL;
   const demo = { items: [{ name: "LEGO Classic 11014", qty: 1, price: 289000, warranty: 0 }, { name: "Radio boshqariladigan mashina", qty: 1, price: 450000, warranty: 6 }],
     discount: 0, promo_disc: 0, customer: { full_name: "Malika A." } };
+  $("#tp-preview").dataset.w = TPL.width || 80; $("#tp-preview").dataset.f = TPL.font || "m";
   try { $("#tp-preview").innerHTML = await receiptHtml(demo, { pays: [{ method: "naqd", amount_uzs: 739000 }], change: 11000 }, 1024, 739, { token: "demo" }); }
   finally { S.settings.receipt_template = saved; }
 }
 $("#tp-form").addEventListener("input", (e) => {
   const f = $("#tp-form"); const k = e.target.dataset;
   if (k.ql) TPL.qr[k.ql].label = e.target.value; else if (k.qu) TPL.qr[k.qu].url = e.target.value;
-  else { TPL.header = f.header.value; TPL.footer = f.footer.value; TPL.rate_qr = f.rate_qr.checked; TPL.bg_opacity = Number(f.bg_opacity.value); }
+  else { TPL.header = f.header.value; TPL.footer = f.footer.value; TPL.rate_qr = f.rate_qr.checked; TPL.bg_opacity = Number(f.bg_opacity.value); TPL.width = Number(f.width.value); TPL.font = f.font.value; }
   clearTimeout(tplPreview.t); tplPreview.t = setTimeout(tplPreview, 300);
 });
 $("#tp-form").addEventListener("change", async (e) => {
+  if (e.target.tagName === "SELECT") { TPL[e.target.name] = e.target.name === "width" ? Number(e.target.value) : e.target.value; return tplPreview(); }
   if (e.target.type !== "file" || !e.target.files[0]) return;
   try { TPL[e.target.name] = await shrinkImage(e.target.files[0], e.target.name === "logo" ? 300 : 384, true, e.target.name === "logo" ? "image/png" : "image/jpeg", 0.7); }
   catch (err) { return toast(errText(err), true); }
