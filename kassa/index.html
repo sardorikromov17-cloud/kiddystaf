@@ -6,10 +6,11 @@
 <link rel="icon" href="img/k64.png"><link rel="apple-touch-icon" href="img/k192.png">
 <meta name="theme-color" content="#232848">
 <script>/* manzil qatoridan parol/email olib tashlanadi */(function(){var q=location.search;if(/password|email|login=/i.test(q))history.replaceState(null,"",location.pathname+location.hash);})();</script>
+<link rel="preconnect" href="https://jabbjwexqkbfksolrxnv.supabase.co" crossorigin>
 <title>Kiddy POS — Kassa</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=2612091903">
+<link rel="stylesheet" href="style.css?v=2612091925">
 </head>
 <body>
 
@@ -111,8 +112,8 @@
         <button class="pill rate" id="pill-rate" title="Kursni o'zgartirish"></button>
         <span class="pill warn" id="pill-queue" hidden></span>
       </div>
+      <div id="quick" class="quick" hidden></div>
       <div id="grid" class="grid"></div>
-      <div id="quick" class="quick"></div>
     </div>
 
     <aside class="col-cart">
@@ -268,8 +269,9 @@
       <section id="om-chiqim" class="ad" hidden></section>
       <section id="om-yorliq" class="ad" hidden>
         <div class="card">
-          <div class="row gap wrap end"><label class="grow">Tovar qo'shish (skaner yoki nom)<input id="yl-q" autocomplete="off"></label>
-            <label>O'lcham<select id="yl-size"><option value="58x40">58×40 mm</option><option value="40x30">40×30 mm</option><option value="A4">A4 (3×8)</option></select></label>
+          <div class="yl-bar"><label class="grow">Tovar qo'shish (skaner yoki nom)<input id="yl-q" autocomplete="off"></label>
+            <label>O'lcham<select id="yl-size"><option value="58x40">58×40 mm</option><option value="40x30">40×30 mm</option><option value="30x20">30×20 mm</option><option value="A4">A4 (3×8)</option><option value="custom">O'zim kiritaman…</option></select></label>
+            <div class="yl-custom" id="yl-custom" hidden><label>Eni, mm<input type="number" id="yl-w" min="15" max="120" value="50"></label><span>×</span><label>Bo'yi, mm<input type="number" id="yl-h" min="10" max="120" value="30"></label></div>
             <button class="btn" id="yl-low">Narxi o'zgarganlar (7 kun)</button><button class="btn primary" id="yl-print">Chop etish</button></div>
           <div id="yl-sugg" class="row gap wrap"></div>
           <table class="tbl" id="yl-items"></table>
@@ -475,7 +477,7 @@
 <div id="print-area"></div>
 <div id="label-area"></div>
 
-<script type="module" src="app.js?v=2612091903"></script>
-<script type="module" src="app2.js?v=2612091903"></script>
+<script type="module" src="app.js?v=2612091925"></script>
+<script type="module" src="app2.js?v=2612091925"></script>
 </body>
 </html>

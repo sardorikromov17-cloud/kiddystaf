@@ -296,7 +296,7 @@ async function loadCatalog() {
   try {
     const f = S.filial.id;
     const [products, barcodes, prices, stock] = await Promise.all([
-      fetchAll("products", "id,name,sku,unit,photo_url,category_name,active,warranty_months"),
+      fetchAll("products", "id,name,sku,unit,photo_url,thumb_url,category_name,active,warranty_months"),
       fetchAll("product_barcodes", "barcode,product_id"),
       fetchAll("store_prices", "product_id,price", (q) => q.eq("filial_id", f)),
       fetchAll("stock", "product_id,qty,reserved,shelf", (q) => q.eq("filial_id", f)).catch(() => fetchAll("stock", "product_id,qty,shelf", (q) => q.eq("filial_id", f))),
@@ -322,30 +322,52 @@ function search(q) {
 const PH_ICON = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg>`;
 const AV = [["#EEF0F8", "#4A57A0"], ["#FDEDED", "#C93838"], ["#FEF2E6", "#C4650F"], ["#EFF7E8", "#5A8F33"]];
 const initials = (s) => { const w = String(s || "?").replace(/[^\p{L}\p{N} ]/gu, " ").trim().split(/\s+/).filter(Boolean); const l = w.filter((x) => /^\p{L}/u.test(x)); const u = l.length ? l : w; return ((u[0] || "?")[0] + (u[1] ? u[1][0] : (u[0] || "")[1] || "")).toUpperCase(); };
+const PIN_SVG = '<svg viewBox="0 0 24 24"><path d="M9 4h6l-1 6 4 3v2h-5v6l-1 1-1-1v-6H6v-2l4-3z"/></svg>';
+const canPin = () => ["rahbar", "mudir", "kassir"].includes(S.me?.role);
+const pinned = () => { const v = S.settings.pinned || {}; const a = v[S.filial?.id] ?? v[String(S.filial?.id)];
+  if (a) return a.map(Number);
+  try { return (S.settings.quick_items || []).map((x) => Number(x.product_id ?? x)); } catch { return []; } };
+// rasm: avval 160px miniatyura (5–10 KB), bo'lmasa asl rasm; faqat ekranga kelganda yuklanadi
+function thumbHtml(p, bg, fg, cls = "th") {
+  const src = p.thumb_url || p.photo_url;
+  return src ? `<div class="${cls}" style="background:${bg};color:${fg}" data-ini="${esc(initials(p.name))}"><img src="${esc(src)}" alt="" loading="lazy" decoding="async" ${p.thumb_url ? "" : `fetchpriority="low"`} onerror="this.parentNode.textContent=this.parentNode.dataset.ini"></div>`
+    : `<div class="${cls}" style="background:${bg};color:${fg}">${esc(initials(p.name))}</div>`;
+}
+async function togglePin(id) {
+  const { data, error } = await sb.rpc("kp_pin_toggle", { p_filial: S.filial.id, p_product: id });
+  if (error) return toast(errText(error), true);
+  S.settings.pinned = { ...(S.settings.pinned || {}), [S.filial.id]: data };
+  toast(data.includes(id) ? "Tepaga mixlandi" : "Olib tashlandi"); renderQuick(); renderGrid(qEl.value);
+}
 function renderGrid(q) {
   const items = search(q);
   $("#grid").innerHTML = items.length ? items.map((p) => {
     const [bg, fg] = AV[p.id % AV.length];
     const st = p.qty <= 0 ? `<span class="tag out">Tugagan</span>` : `<span class="tag ${p.qty <= 3 ? "low" : ""}">${fmt(p.qty)} ${esc(p.unit || "dn")}</span>`;
-    return `<button class="prod ${p.price == null ? "noprice" : ""} ${p.qty <= 0 ? "zero" : ""}" data-id="${p.id}">
-      <div class="th" ${p.photo_url ? `style="background-image:url('${esc(p.photo_url)}')"` : `style="background:${bg};color:${fg}"`}>${p.photo_url ? "" : esc(initials(p.name))}</div>
+    const pin = pinned().includes(p.id);
+    return `<div role="button" tabindex="0" class="prod ${p.price == null ? "noprice" : ""} ${p.qty <= 0 ? "zero" : ""}" data-id="${p.id}">
+      ${thumbHtml(p, bg, fg)}
+      ${canPin() ? `<button type="button" class="pin ${pin ? "on" : ""}" data-pin="${p.id}" title="${pin ? "Tepadan olib tashlash" : "Tepaga mixlash"}">${PIN_SVG}</button>` : ""}
       <div class="pb"><div class="nm">${esc(p.name)}</div>
       <div class="pr"><b>${p.price == null ? "narx yo'q" : fmt(p.price)}</b>${st}</div>
       ${p.shelf ? `<div class="sh">Javon ${esc(p.shelf)}</div>` : ""}</div>
-    </button>`; }).join("") : `<div class="empty"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><p>Hech narsa topilmadi</p></div>`;
+    </div>`; }).join("") : `<div class="empty"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><p>Hech narsa topilmadi</p></div>`;
 }
+$("#grid").addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.classList.contains("prod")) { e.preventDefault(); e.target.click(); } });
 $("#grid").addEventListener("click", (e) => {
+  const pn = e.target.closest("[data-pin]"); if (pn) { e.stopPropagation(); return togglePin(Number(pn.dataset.pin)); }
   const b = e.target.closest(".prod"); if (!b) return;
   addToCart(Number(b.dataset.id));
 });
 
 function renderQuick() {
-  let ids = [];
-  try { ids = (S.settings.quick_items || []).map((x) => x.product_id ?? x); } catch { ids = []; }
-  $("#quick").innerHTML = ids.map((id) => S.products.get(id)).filter(Boolean)
-    .map((p) => `<button data-id="${p.id}">${esc(p.name)}<br><small>${p.price != null ? fmt(p.price) : "—"}</small></button>`).join("");
+  const list = pinned().map((id) => S.products.get(id)).filter(Boolean);
+  const box = $("#quick"); box.hidden = !list.length;
+  box.innerHTML = list.length ? `<div class="quick-h"><svg viewBox="0 0 24 24"><path d="M9 4h6l-1 6 4 3v2h-5v6l-1 1-1-1v-6H6v-2l4-3z"/></svg>Mixlangan</div><div class="quick-r">${list.map((p) => {
+    const [bg, fg] = AV[p.id % AV.length];
+    return `<button type="button" data-id="${p.id}" class="qk ${p.qty <= 0 ? "zero" : ""}" title="${esc(p.name)}">${thumbHtml(p, bg, fg, "qth")}<span class="qn">${esc(p.name)}</span><b>${p.price != null ? fmt(p.price) : "—"}</b></button>`; }).join("")}</div>` : "";
 }
-$("#quick").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) addToCart(Number(b.dataset.id)); });
+$("#quick").addEventListener("click", (e) => { const b = e.target.closest("button[data-id]"); if (b) addToCart(Number(b.dataset.id)); });
 
 // qidiruv / skaner
 const qEl = $("#q");

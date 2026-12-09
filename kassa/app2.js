@@ -565,6 +565,10 @@ $("#yl-low").onclick = async () => {
   (data || []).forEach((r) => { if (!LABELS.find((l) => l.id === r.product_id)) LABELS.push({ id: r.product_id, n: 1 }); });
   renderLabels(); toast(`${data?.length || 0} ta tovar qo'shildi`);
 };
+// yorliq o'lchami: tanlov va o'zim kiritgan o'lcham eslab qolinadi
+try { const sv = JSON.parse(localStorage.getItem("kp_lbl") || "{}"); if (sv.size) $("#yl-size").value = sv.size; if (sv.w) $("#yl-w").value = sv.w; if (sv.h) $("#yl-h").value = sv.h; } catch { /* yo'q */ }
+const lblSave = () => { $("#yl-custom").hidden = $("#yl-size").value !== "custom"; try { localStorage.setItem("kp_lbl", JSON.stringify({ size: $("#yl-size").value, w: $("#yl-w").value, h: $("#yl-h").value })); } catch { /* yo'q */ } };
+["#yl-size", "#yl-w", "#yl-h"].forEach((s) => $(s).addEventListener("change", lblSave)); lblSave();
 $("#yl-print").onclick = async () => {
   const list = LABELS.map((l) => ({ p: S.products.get(l.id), n: l.n })).filter((x) => x.p?.price != null);
   if (!list.length) return toast("Narxi bor tovar tanlanmagan", true);
@@ -577,8 +581,18 @@ $("#yl-print").onclick = async () => {
     return `<div class="lbl"><div class="lbl-shop">KIDDY TOYS</div><div class="lbl-nm">${esc(p.name)}</div>
       <div class="lbl-pr">${fmt(p.price)} <small>so'm</small></div><div class="lbl-bc">${svg.outerHTML}</div></div>`;
   }).join("");
-  const page = { "58x40": "58mm 40mm", "40x30": "40mm 30mm", A4: "A4" }[size];
-  $("#print-area").innerHTML = `<style>@page{size:${page};margin:${size === "A4" ? "8mm" : "0"}}</style><div class="labels s-${size}">${cards}</div>`;
+  let page, extra = "", cls = "s-" + size;
+  if (size === "A4") page = "A4";
+  else {
+    const [w, h] = size === "custom" ? [Number($("#yl-w").value), Number($("#yl-h").value)] : size.split("x").map(Number);
+    if (!(w >= 15 && w <= 120 && h >= 10 && h <= 120)) return toast("O'lcham 15–120 mm oralig'ida bo'lsin", true);
+    page = `${w}mm ${h}mm`; cls = "s-roll";
+    const pr = Math.max(9, Math.min(20, Math.round(Math.min(w * 0.3, h * 0.45)))); const small = h < 25;
+    extra = `.s-roll .lbl{width:${w}mm;height:${h}mm;page-break-after:always;break-after:page;padding:${small ? "0.8mm 1mm" : "1.5mm 2mm"}}
+      .s-roll .lbl-pr{font-size:${pr}pt} .s-roll .lbl-nm{font-size:${small ? 6.5 : 8}pt} .s-roll .lbl-shop{${small ? "display:none" : ""}}
+      .s-roll .lbl-bc svg{max-height:${Math.max(5, h * 0.3)}mm}`;
+  }
+  $("#print-area").innerHTML = `<style>@page{size:${page};margin:${size === "A4" ? "8mm" : "0"}}${extra}</style><div class="labels ${cls}">${cards}</div>`;
   $("#print-area").classList.add("lbl-mode");
   setTimeout(() => { K.printArea(); setTimeout(() => $("#print-area").classList.remove("lbl-mode"), 2500); }, 100);
 };

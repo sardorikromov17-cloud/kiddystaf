@@ -493,3 +493,39 @@ label{gap:7px}
 .smena form label{min-width:0}
 .smena form input,.smena form select{width:100%;min-width:0}
 .inc-money label{min-width:0}
+
+/* ===== Tovar rasmlari (miniatyura) va mixlash ===== */
+.prod{position:relative}
+.prod .th{overflow:hidden}
+.prod .th img,.qth img{width:100%;height:100%;object-fit:contain;background:#fff;display:block}
+.prod .pin{position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--faint);
+  display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:0;transition:opacity .12s;padding:0}
+.prod .pin svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round}
+.prod:hover .pin,.prod:focus-within .pin{opacity:1}
+.prod .pin:hover{color:var(--brand);border-color:var(--brand)}
+.prod .pin.on{opacity:1;background:var(--brand);border-color:var(--brand);color:#fff}
+.prod .pin.on svg{fill:currentColor}
+.prod .nm{padding-right:22px}
+.prod:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.quick{display:flex;flex-direction:column;gap:6px;flex:0 0 auto}
+.quick[hidden]{display:none}
+.quick-h{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.quick-h svg{width:13px;height:13px;fill:var(--brand);stroke:var(--brand);stroke-width:1.5}
+.quick-r{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
+.quick button.qk{flex:0 0 auto;width:118px;height:auto;display:flex;flex-direction:column;align-items:flex-start;gap:5px;padding:8px;border:1px solid #DADDF0;
+  background:#F7F8FD;border-radius:12px;cursor:pointer;text-align:left;font:inherit;color:inherit}
+.quick button.qk:hover{border-color:var(--brand);background:#fff}
+.qth{width:100%;height:56px;border-radius:9px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-weight:650;font-size:15px}
+.qk .qn{font-size:11.5px;line-height:1.25;max-height:2.5em;overflow:hidden;font-weight:500}
+.qk b{font-size:13px;font-weight:650}
+.qk.zero{opacity:.55}
+/* yorliq */
+.yl-bar{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}
+.yl-bar>label.grow{flex:1 1 260px}
+.yl-bar .btn{height:38px}
+.yl-custom{display:flex;align-items:flex-end;gap:6px}
+.yl-custom[hidden]{display:none}
+.yl-custom input{width:80px}
+.yl-custom span{padding-bottom:10px;color:var(--muted)}
+.s-30x20 .lbl{width:30mm;height:20mm;page-break-after:always;break-after:page;padding:.8mm 1mm}
+.s-30x20 .lbl-shop{display:none}.s-30x20 .lbl-pr{font-size:10pt}.s-30x20 .lbl-nm{font-size:6pt}
