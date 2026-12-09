@@ -425,7 +425,7 @@ function tabTotals(t) {
   const disc = Math.min(itemD + chekD, sub);
   const base = sub - disc;
   const promo = !t.promo ? 0 : t.promo.kind === "percent" ? Math.round(base * Math.min(t.promo.value, 100) / 100) : Math.min(t.promo.value, base);
-  return { sub, disc, promo, total: base - promo, avans: t.reservation ? Math.min(t.reservation.prepaid, base - promo) : 0 };
+  return { sub, disc, itemD, chekD: Math.min(chekD, sub - itemD), promo, total: base - promo, avans: t.reservation ? Math.min(t.reservation.prepaid, base - promo) : 0 };
 }
 
 function renderTabs() {
@@ -499,6 +499,14 @@ function renderCart() {
   const tt = tabTotals(t);
   $("#t-sub").textContent = fmt(tt.sub);
   $("#t-disc").textContent = tt.disc ? "−" + fmt(tt.disc) : "0";
+  // chegirma qayerdan kelganini alohida ko'rsatamiz: tovarlarga va butun chekka
+  const both = tt.itemD > 0 && tt.chekD > 0;
+  $("#t-disc-row").hidden = tt.disc > 0 && !both;
+  $("#t-disc-row").classList.toggle("d-sum", both);
+  $("#t-disc-row").firstElementChild.textContent = both ? "Jami chegirma" : "Chegirma";
+  $("#t-idisc-row").hidden = !tt.itemD; $("#t-idisc").textContent = "−" + fmt(tt.itemD);
+  $("#t-cdisc-row").hidden = !tt.chekD; $("#t-cdisc").textContent = "−" + fmt(tt.chekD);
+  $("#t-cdisc-l").firstChild.textContent = t.dkind === "pct" ? `Chekka chegirma ${t.dval}% ` : "Chekka chegirma ";
   $("#t-total").textContent = fmt(tt.total) + " so'm";
   $("#pay-sum").textContent = tt.total ? fmt(tt.total) + " so'm" : "";
   const r = S.shift?.usd_rate;
@@ -548,6 +556,8 @@ function closeTab() {
 const lineSum = (it) => (S.products.get(it.product_id)?.price || 0) * it.qty;
 const lineDisc = (it) => { if (!it.dval) return 0; const s = lineSum(it); return Math.min(s, it.dkind === "pct" ? Math.round(s * it.dval / 100) : Number(it.dval)); };
 $("#btn-discount").onclick = () => openDiscount();
+$("#t-cdisc-x").onclick = () => { const t = cur(); t.dkind = t.dval = null; t.discount = 0; saveTabs(); renderCart(); renderTabs(); toast("Chek chegirmasi olib tashlandi"); };
+$("#t-idisc-x").onclick = () => { const t = cur(); t.items.forEach((it) => { it.dkind = it.dval = null; }); saveTabs(); renderCart(); renderTabs(); toast("Tovarlardagi chegirma olib tashlandi"); };
 async function openDiscount(itemIdx = null) {
   const t = cur(); if (!t.items.length) return toast("Avval tovar qo'shing", true);
   const lim = Number((S.settings.discount_limit || {})[S.me.role] ?? 0);
@@ -559,6 +569,7 @@ async function openDiscount(itemIdx = null) {
         <input name="val" type="number" min="0" step="any" inputmode="decimal" placeholder="0" class="dc-val" autofocus></div>
       <div class="dc-chips" id="dc-chips">${[5, 10, 15, 20, 30, 50].filter((x) => x <= lim).map((x) => `<button type="button" class="chip" data-p="${x}">${x}%</button>`).join("")}</div>
       <div class="dc-sum"><div><span>Chegirmagacha</span><b id="dc-base">0</b></div><div><span>Chegirma</span><b id="dc-d" class="red">0</b></div><div><span>Yangi jami</span><b id="dc-new">0</b></div></div>
+      ${(() => { const tt = tabTotals(t); return tt.disc ? `<div class="dc-now">Hozir berilgan: ${tt.itemD ? `tovarlarga <b>−${fmt(tt.itemD)}</b>` : ""}${tt.itemD && tt.chekD ? " · " : ""}${tt.chekD ? `butun chekka <b>−${fmt(tt.chekD)}</b>` : ""}. Yangi qiymat tanlangan joydagini almashtiradi, qo'shilmaydi.</div>` : ""; })()}
       <p class="muted small">Sizning chegirma limitingiz: <b>${lim}%</b> (butun chek summasidan).</p>
       <button type="button" class="btn link" id="dc-rm">Barcha chegirmalarni olib tashlash</button>`,
     onOpen: (f, finish) => {

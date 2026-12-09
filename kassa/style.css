@@ -529,3 +529,8 @@ label{gap:7px}
 .yl-custom span{padding-bottom:10px;color:var(--muted)}
 .s-30x20 .lbl{width:30mm;height:20mm;page-break-after:always;break-after:page;padding:.8mm 1mm}
 .s-30x20 .lbl-shop{display:none}.s-30x20 .lbl-pr{font-size:10pt}.s-30x20 .lbl-nm{font-size:6pt}
+.d-line{font-size:12.5px;padding-left:10px}
+.d-x{border:0;background:#FEECEC;color:#C93838;border-radius:5px;width:18px;height:18px;line-height:16px;font-size:13px;cursor:pointer;padding:0;margin-left:4px;vertical-align:middle}
+.d-x:hover{background:#C93838;color:#fff}
+.d-sum{font-weight:600}
+.dc-now{background:#FFF8EB;border:1px solid #F6DFB4;border-radius:10px;padding:9px 12px;font-size:12.5px;color:#7C4A03}

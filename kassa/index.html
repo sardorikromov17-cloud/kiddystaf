@@ -10,7 +10,7 @@
 <title>Kiddy POS — Kassa</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=2612091936">
+<link rel="stylesheet" href="style.css?v=2612091949">
 </head>
 <body>
 
@@ -139,7 +139,9 @@
       </div>
       <div class="totals">
         <div class="row between"><span>Oraliq summa</span><span id="t-sub">0</span></div>
-        <div class="row between green"><span>Chegirma</span><span id="t-disc">0</span></div>
+        <div class="row between green" id="t-disc-row"><span>Chegirma</span><span id="t-disc">0</span></div>
+        <div class="row between green d-line" id="t-idisc-row" hidden><span>Tovarlarga chegirma <button type="button" class="d-x" id="t-idisc-x" title="Tovarlardagi chegirmani olib tashlash">×</button></span><span id="t-idisc"></span></div>
+        <div class="row between green d-line" id="t-cdisc-row" hidden><span id="t-cdisc-l">Chekka chegirma <button type="button" class="d-x" id="t-cdisc-x" title="Chek chegirmasini olib tashlash">×</button></span><span id="t-cdisc"></span></div>
         <div class="row between green" id="t-promo-row" hidden><span id="t-promo-l"></span><span><span id="t-promo">0</span> <button class="btn link small" id="promo-x" type="button" style="height:auto;padding:0">×</button></span></div>
         <div class="row between" id="t-avans-row" hidden><span id="t-avans-l"></span><span id="t-avans">0</span></div>
         <div class="row between big"><span>Jami</span><span id="t-total">0</span></div>
@@ -477,7 +479,7 @@
 <div id="print-area"></div>
 <div id="label-area"></div>
 
-<script type="module" src="app.js?v=2612091936"></script>
-<script type="module" src="app2.js?v=2612091936"></script>
+<script type="module" src="app.js?v=2612091949"></script>
+<script type="module" src="app2.js?v=2612091949"></script>
 </body>
 </html>
