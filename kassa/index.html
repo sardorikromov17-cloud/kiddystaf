@@ -5,10 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="img/k64.png"><link rel="apple-touch-icon" href="img/k192.png">
 <meta name="theme-color" content="#232848">
+<script>/* manzil qatoridan parol/email olib tashlanadi */(function(){var q=location.search;if(/password|email|login=/i.test(q))history.replaceState(null,"",location.pathname+location.hash);})();</script>
 <title>Kiddy POS — Kassa</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=2612090346">
+<link rel="stylesheet" href="style.css?v=2612091541">
 </head>
 <body>
 
@@ -32,7 +33,7 @@
       <button class="btn link" type="button" id="to-pass">Login va parol bilan kirish</button>
     </div>
     <!-- Parol bilan -->
-    <form id="login-form">
+    <form id="login-form" method="post" action="#" onsubmit="return false">
       <label>Login<input name="login" required autocomplete="username" autocapitalize="off" spellcheck="false"></label>
       <label>Parol<input name="password" type="password" required autocomplete="current-password"></label>
       <button class="btn primary big" type="submit">Kirish</button>
@@ -44,7 +45,7 @@
 
 <!-- Birinchi sozlash: kassa rahbar akkaunti -->
 <section id="v-setup" class="view center" hidden>
-  <form id="setup-form" class="card login">
+  <form id="setup-form" method="post" action="#" class="card login">
     <h1>Kassa uchun alohida akkaunt</h1>
     <p class="muted small" style="display:block">Siz xodimlar dasturi akkaunti bilan kirdingiz. Kassa undan alohida ishlaydi: o'zingizga kassa rahbar akkauntini yarating. Shundan keyin bu email kassaga kira olmaydi.</p>
     <label>Ism familiya<input name="full_name" required></label>
@@ -59,7 +60,7 @@
 
 <!-- Smena ochish -->
 <section id="v-open" class="view center" hidden>
-  <form id="open-form" class="card login">
+  <form id="open-form" method="post" action="#" class="card login">
     <h1>Smenani ochish</h1>
     <p class="muted" id="open-who"></p>
     <label>Kassa raqami<input name="register" type="number" min="1" required></label>
@@ -162,20 +163,20 @@
       <h1>Smena</h1>
       <div id="smena-sum" class="card"></div>
       <div class="row gap wrap">
-        <form id="exp-form" class="card grow">
+        <form id="exp-form" method="post" action="#" class="card grow">
           <h2>Xarajat yozish</h2>
           <label>Turi<select name="category"><option>Paket va qadoq</option><option>Tozalik</option><option>Ovqat</option><option>Transport</option><option>Mayda xarid</option><option>Boshqa</option></select></label>
           <label>Izoh<input name="note"></label>
           <label>Summa (so'm)<input name="amount" type="number" min="1" required></label>
           <button class="btn">Saqlash</button>
         </form>
-        <form id="out-form" class="card grow">
+        <form id="out-form" method="post" action="#" class="card grow">
           <h2>Inkassatsiya (pul olib ketildi)</h2>
           <label>So'm<input name="uzs" type="number" min="0" value="0"></label>
           <label>Dollar<input name="usd" type="number" min="0" value="0"></label>
           <button class="btn">Saqlash</button>
         </form>
-        <form id="close-form" class="card grow">
+        <form id="close-form" method="post" action="#" class="card grow">
           <h2>Smenani yopish</h2>
           <label>Sanalgan naqd so'm<input name="uzs" type="number" min="0" required></label>
           <label>Sanalgan dollar<input name="usd" type="number" min="0" value="0" required></label>
@@ -190,7 +191,7 @@
   <main id="p-savdo" class="page" hidden>
     <div class="pad">
       <div class="row between wrap gap"><h1>Savdolar</h1>
-        <form id="sv-f" class="row gap wrap end">
+        <form id="sv-f" method="post" action="#" class="fbar">
           <label>Dan<input type="date" name="from"></label><label>Gacha<input type="date" name="to"></label>
           <label class="fil-only">Filial<select name="filial"></select></label>
           <label>Qidiruv<input name="q" placeholder="chek № / telefon / ism"></label>
@@ -215,10 +216,10 @@
           </div>
           <p class="muted small">Chek raqami chop etilgan chekning yuqorisida (#…) yoziladi. Cheksiz qaytarishni faqat mudir yoki rahbar qiladi.</p>
         </div>
-        <form id="qt-form" class="card" hidden></form>
+        <form id="qt-form" method="post" action="#" class="card" hidden></form>
       </div>
       <div id="qt-list-box" hidden>
-        <form id="qt-f" class="row gap wrap end">
+        <form id="qt-f" method="post" action="#" class="fbar">
           <label>Dan<input type="date" name="from"></label><label>Gacha<input type="date" name="to"></label>
           <label class="fil-only">Filial<select name="filial"></select></label>
           <button class="btn primary">Ko'rsatish</button>
@@ -282,11 +283,10 @@
         </div></div>
 
       <section id="ad-hisobot" class="ad">
-        <form id="rp-f" class="row gap wrap end">
+        <form id="rp-f" method="post" action="#" class="fbar">
           <label>Dan<input type="date" name="from"></label><label>Gacha<input type="date" name="to"></label>
           <label class="fil-only">Filial<select name="filial"></select></label>
-          <div class="row gap"><button type="button" class="btn" data-range="0">Bugun</button><button type="button" class="btn" data-range="7">7 kun</button><button type="button" class="btn" data-range="30">30 kun</button></div>
-          <button class="btn primary">Ko'rsatish</button>
+          <div class="seg rng"><button type="button" data-range="0">Bugun</button><button type="button" data-range="7">7 kun</button><button type="button" data-range="30">30 kun</button></div>
         </form>
         <div id="rp-out"></div>
       </section>
@@ -298,7 +298,7 @@
         <h2>Kassa foydalanuvchilari</h2>
         <p class="muted small">Bu ro'yxat xodimlar dasturidan alohida. Faqat shu yerda qo'shilganlar kassaga kira oladi.</p>
         <div id="u-list"></div>
-        <form id="u-form" class="row gap wrap end" style="margin-top:12px">
+        <form id="u-form" method="post" action="#" class="frow" style="margin-top:14px">
           <label>Ism familiya<input name="full_name" required></label>
           <label>Login<input name="login" required pattern="[a-zA-Z0-9._\-]{3,30}" autocapitalize="off" autocomplete="off"></label>
           <label>Parol<input name="password" type="password" minlength="6" required autocomplete="new-password"></label>
@@ -314,14 +314,14 @@
         <h2>To'lov turlari</h2>
         <p class="muted small">Naqd, dollar, ball va qarzga doim bor. Bu yerda karta va boshqa turlarni qo'shasiz; o'chirilgan tur kassada ko'rinmaydi, eski hisobotlarda qoladi.</p>
         <div id="pt-list"></div>
-        <form id="pt-form" class="row gap end" style="margin-top:12px">
+        <form id="pt-form" method="post" action="#" class="frow" style="margin-top:14px">
           <label class="grow">Yangi tur nomi<input name="name" required placeholder="masalan: Payme"></label>
           <button class="btn primary">Qo'shish</button>
         </form>
       </div></section>
 
       <section id="ad-sozlama" class="ad" hidden>
-        <form id="st-form" class="card st">
+        <form id="st-form" method="post" action="#" class="card st">
           <h2>Qarz va qaytarish</h2>
           <label class="row gap small"><input type="checkbox" name="nasiya_kassir"> Kassir qarzga sota oladi</label>
           <label>Bitta mijozga qarz limiti, so'm (0 — cheksiz)<input type="number" min="0" step="10000" name="debt_limit"></label>
@@ -343,7 +343,7 @@
         <div class="row between wrap gap">
           <div class="seg" id="th-seg"><button data-v="kam" class="on">Kam qolgan / buyurtma</button><button data-v="olik">Sotilmay yotgan</button>
             <button data-v="abc">ABC tahlil</button><button data-v="kamomad">Kassa kamomadi</button><button data-v="baho">Mijoz baholari</button></div>
-          <form id="th-f" class="row gap wrap end">
+          <form id="th-f" method="post" action="#" class="fbar">
             <label class="th-date">Dan<input type="date" name="from"></label><label class="th-date">Gacha<input type="date" name="to"></label>
             <label class="fil-only">Filial<select name="filial"></select></label>
             <button class="btn primary">Ko'rsatish</button><button type="button" class="btn" id="th-xls">Excel</button>
@@ -353,7 +353,7 @@
       </section>
 
       <section id="ad-promo" class="ad" hidden>
-        <form id="pr-form" class="card row gap wrap end">
+        <form id="pr-form" method="post" action="#" class="card frow">
           <label>Kod (bo'sh — avtomatik)<input name="code" placeholder="BAYRAM25" style="text-transform:uppercase"></label>
           <label>Turi<select name="kind"><option value="sum">Summa, so'm</option><option value="percent">Foiz, %</option></select></label>
           <label>Qiymati<input name="value" type="number" min="1" required></label>
@@ -368,7 +368,7 @@
 
       <section id="ad-shablon" class="ad" hidden>
         <div class="grid2">
-          <form id="tp-form" class="card st">
+          <form id="tp-form" method="post" action="#" class="card st">
             <h2>Mijoz cheki</h2>
             <label>Logo (oq-qora yaxshi chiqadi)<input type="file" name="logo" accept="image/*"></label>
             <div class="row gap"><img id="tp-logo" alt="" style="max-height:60px"><button type="button" class="btn link" id="tp-logo-x">olib tashlash</button></div>
@@ -402,7 +402,7 @@
           <div id="tg-out" class="muted"></div>
           <h2>Xabarni kim oladi</h2><div id="tg-admins"></div>
           <h2>Qaysi xabarlar</h2>
-          <form id="tg-form" class="col gap">
+          <form id="tg-form" method="post" action="#" class="col gap">
             <label class="row gap small"><input type="checkbox" name="alerts"> Shubhali harakatlar (katta chegirma, qaytarish, kamomad, hisobdan chiqarish, past baho)</label>
             <label class="row gap small"><input type="checkbox" name="smena"> Smena yopilganda hisobot</label>
             <label class="row gap small"><input type="checkbox" name="low_stock"> Kam qolgan tovarlar (har kuni 09:00)</label>
@@ -457,7 +457,7 @@
 <div id="print-area"></div>
 <div id="label-area"></div>
 
-<script type="module" src="app.js?v=2612090346"></script>
-<script type="module" src="app2.js?v=2612090346"></script>
+<script type="module" src="app.js?v=2612091541"></script>
+<script type="module" src="app2.js?v=2612091541"></script>
 </body>
 </html>

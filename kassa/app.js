@@ -652,6 +652,28 @@ async function flushQueue() {
 }
 
 // ---------------- chek ----------------
+// Chop etish: chek alohida yashirin iframe'da chiqariladi (sahifa tuzilishi va dialoglar xalaqit bermaydi)
+const NATIVE_PRINT = window.print;
+function printArea() {
+  if (window.print !== NATIVE_PRINT) return window.print(); // testlar uchun
+  const area = $("#print-area");
+  let fr = document.getElementById("print-frame");
+  if (fr) fr.remove();
+  fr = document.createElement("iframe"); fr.id = "print-frame"; fr.setAttribute("aria-hidden", "true");
+  fr.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
+  document.body.appendChild(fr);
+  const css = new URL("style.css", location.href).href;
+  const d = fr.contentDocument;
+  d.open();
+  d.write(`<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="${css}">
+    <style>html,body{background:#fff!important;height:auto!important;overflow:visible!important}</style></head>
+    <body><div id="print-area" class="${area.className}">${area.innerHTML}</div></body></html>`);
+  d.close();
+  let done = false;
+  const go = () => { if (done) return; done = true; try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { NATIVE_PRINT.call(window); } };
+  fr.onload = () => setTimeout(go, 150);
+  setTimeout(go, 1500);
+}
 function printReceipt(t, c, id, pts, opt = {}) {
   if (window.KP?.printReceipt) return window.KP.printReceipt(t, c, id, pts, opt);
   const tt = { sub: t.items.reduce((s, i) => s + i.price * i.qty, 0), disc: t.discount || 0 };
@@ -672,7 +694,7 @@ function printReceipt(t, c, id, pts, opt = {}) {
     ${t.customer ? `<div class="r-row"><span>${esc(t.customer.full_name)}</span><span>+${fmt(pts || 0)} ball</span></div>` : ""}
     <div class="r-hr"></div>
     <div class="r-c">Xaridingiz uchun rahmat!</div>`;
-  setTimeout(() => window.print(), 50);
+  setTimeout(printArea, 50);
 }
 
 // ---------------- kirim ----------------
@@ -771,9 +793,9 @@ async function loadAdmin() {
       <td><b>${esc(u.login || "—")}</b></td>
       <td><select data-f="role">${ropt(u.role)}</select></td>
       <td><select data-f="filial_id">${fopt(u.filial_id)}</select></td>
-      <td class="row gap">
+      <td><div class="acts">
         ${u.login ? `<button class="btn" data-pw>Parol</button><button class="btn" data-pin>PIN</button>` : ""}
-        <button class="btn ${u.active ? "" : "primary"}" data-act-toggle="${u.active ? 0 : 1}">${u.active ? "O'chirish" : "Yoqish"}</button></td></tr>`).join("")}</table>`;
+        <button class="btn ${u.active ? "" : "primary"}" data-act-toggle="${u.active ? 0 : 1}">${u.active ? "O'chirish" : "Yoqish"}</button></div></td></tr>`).join("")}</table>`;
 
   const types = (await sb.from("pay_types").select("code,name,active,sort").order("sort")).data || [];
   S.payTypes = types; localStorage.setItem("kp_pay_types", JSON.stringify(types));
@@ -912,7 +934,7 @@ function printSlip(title, rows) {
     <div class="r-c r-big">${esc(title)}</div><div class="r-c">${new Date().toLocaleString("ru-RU")} · ${esc(S.me.full_name)}</div><div class="r-hr"></div>
     ${rows.map(([a, b]) => `<div class="r-row"><span>${esc(a)}</span><span>${esc(b)}</span></div>`).join("")}<div class="r-hr"></div>
     <div class="r-c">Imzo: ____________</div>`;
-  setTimeout(() => window.print(), 50);
+  setTimeout(printArea, 50);
 }
 
 // ================= savdolar ro'yxati =================
@@ -1096,7 +1118,7 @@ function adminTab(v) {
   ADMIN_TAB = v;
   $$("#ad-seg button").forEach((b) => b.classList.toggle("on", b.dataset.v === v));
   $$(".ad").forEach((s) => (s.hidden = s.id !== "ad-" + v));
-  if (v === "hisobot") { initDates("#rp-f"); loadReport(); }
+  if (v === "hisobot") { initDates("#rp-f"); markRange(); loadReport(); }
   if (v === "qarz") loadDebtors();
   if (v === "xodim" || v === "tolov") loadAdmin();
   if (v === "sozlama") loadSettings();
@@ -1104,10 +1126,14 @@ function adminTab(v) {
   window.KP?.adminHooks?.[v]?.();
 }
 $("#rp-f").addEventListener("submit", (e) => { e.preventDefault(); loadReport(); });
+const markRange = () => { const f = $("#rp-f"); $$("#rp-f [data-range]").forEach((b) => b.classList.toggle("on", f.to.value === todayStr() && f.from.value === todayStr(Number(b.dataset.range)))); };
 $("#rp-f").addEventListener("click", (e) => {
   const b = e.target.closest("[data-range]"); if (!b) return;
-  const f = $("#rp-f"); f.from.value = todayStr(Number(b.dataset.range)); f.to.value = todayStr(); loadReport();
+  const f = $("#rp-f"); f.from.value = todayStr(Number(b.dataset.range)); f.to.value = todayStr(); markRange(); loadReport();
 });
+// sana yoki filial o'zgarsa hisobot o'zi yangilanadi
+$("#rp-f").addEventListener("change", (e) => { if (e.target.name) { markRange(); loadReport(); } });
+for (const id of ["#sv-f", "#qt-f", "#th-f"]) $(id)?.addEventListener("change", (e) => { if (e.target.tagName === "SELECT" || e.target.type === "date") $(id).requestSubmit(); });
 const CH = ["#5462A9", "#EA5252", "#F3953E", "#87BF5A", "#707DBB", "#CD3B3B", "#DA781C", "#7BAE53"];
 const ICO = {
   sales: '<path d="M4 19V5M4 19h16"/><path d="m7 14 4-4 3 3 5-6"/>',
@@ -1239,7 +1265,7 @@ $("#side-tg").onclick = () => {
 
 // app2.js (ombor, mijozlar, tahlil, shablon) uchun ichki funksiyalar
 window.KP = Object.assign(window.KP || {}, { S, sb, $, $$, esc, fmt, toast, errText, uuid, can, cur, saveTabs, renderCart, renderTabs, newTab,
-  tabTotals, typeName, activeTypes, moneyMethods, openD2, d2, todayStr, ensureFilials, initDates, fval, dt, needShift, printSlip, search,
+  tabTotals, typeName, activeTypes, moneyMethods, openD2, d2, todayStr, ensureFilials, initDates, fval, dt, needShift, printSlip, printArea, search,
   closeTab, goPage, addToCart, loadCatalog, openReceipt, openDebt, switchTab, MAX_TABS, renderGrid: () => renderGrid(qEl.value), getFilials: () => FILIALS });
 
 // ---------------- klaviatura ----------------

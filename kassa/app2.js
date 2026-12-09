@@ -552,7 +552,7 @@ $("#yl-print").onclick = async () => {
   const page = { "58x40": "58mm 40mm", "40x30": "40mm 30mm", A4: "A4" }[size];
   $("#print-area").innerHTML = `<style>@page{size:${page};margin:${size === "A4" ? "8mm" : "0"}}</style><div class="labels s-${size}">${cards}</div>`;
   $("#print-area").classList.add("lbl-mode");
-  setTimeout(() => { window.print(); setTimeout(() => $("#print-area").classList.remove("lbl-mode"), 500); }, 100);
+  setTimeout(() => { K.printArea(); setTimeout(() => $("#print-area").classList.remove("lbl-mode"), 2500); }, 100);
 };
 
 // ================= CHEK (shablon bilan) =================
@@ -598,7 +598,7 @@ K.printReceipt = async (t, c, id, pts, opt = {}) => {
   catch (e) { toast("Chek shablonida xato: " + errText(e), true); }
   const imgs = $$("img", area);
   await Promise.all(imgs.map((im) => (im.complete ? 0 : new Promise((r) => { im.onload = im.onerror = r; }))));
-  setTimeout(() => window.print(), 50);
+  setTimeout(() => K.printArea(), 50);
 };
 
 // ================= ADMIN: chek shabloni =================
