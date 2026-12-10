@@ -10,7 +10,7 @@
 <title>Kiddy POS — Kassa</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=2612101217">
+<link rel="stylesheet" href="style.css?v=2612101242">
 </head>
 <body>
 
@@ -386,8 +386,10 @@
               <label>Yozuv o'lchami<select name="font"><option value="s">Kichik</option><option value="m">O'rtacha</option><option value="l">Katta</option></select></label></div>
             <label>Logo (oq-qora yaxshi chiqadi)<input type="file" name="logo" accept="image/*"></label>
             <div class="row gap"><img id="tp-logo" alt="" style="max-height:60px"><button type="button" class="btn link" id="tp-logo-x">olib tashlash</button></div>
+            <label><span>Logo kengligi <b class="rng-v" id="tp-logo-wv"></b></span><input type="range" name="logo_w" min="15" max="72" step="1"></label>
             <label>Orqa fon rasmi (xira chiqadi)<input type="file" name="bg" accept="image/*"></label>
             <div class="row gap"><img id="tp-bg" alt="" style="max-height:60px"><button type="button" class="btn link" id="tp-bg-x">olib tashlash</button></div>
+            <label><span>Fon o'lchami <b class="rng-v" id="tp-bg-sv"></b></span><input type="range" name="bg_size" min="30" max="100" step="5"></label>
             <label>Fon xiraligi<input type="range" name="bg_opacity" min="0.03" max="0.3" step="0.01"></label>
             <label>Yuqoridagi matn<textarea name="header" rows="2"></textarea></label>
             <label>Pastdagi matn<textarea name="footer" rows="3"></textarea></label>
@@ -479,7 +481,7 @@
 <div id="print-area"></div>
 <div id="label-area"></div>
 
-<script type="module" src="app.js?v=2612101217"></script>
-<script type="module" src="app2.js?v=2612101217"></script>
+<script type="module" src="app.js?v=2612101242"></script>
+<script type="module" src="app2.js?v=2612101242"></script>
 </body>
 </html>

@@ -614,8 +614,8 @@ async function receiptHtml(t, c, id, pts, opt = {}) {
   if (T.rate_qr !== false && id && opt.token) qrs.push({ label: "Sotuvchini baholang", img: await qrData(rateUrl(id, opt.token)) });
   for (const q of T.qr || []) if (q.url) qrs.push({ label: q.label, img: await qrData(q.url) });
   const war = t.items.filter((i) => i.warranty);
-  return `${T.bg ? `<img class="r-bg" src="${T.bg}" style="opacity:${Number(T.bg_opacity ?? 0.08)}">` : ""}
-    ${T.logo ? `<div class="r-c"><img class="r-logo" src="${T.logo}"></div>` : `<div class="r-c r-big">KIDDY TOYS</div>`}
+  return `${T.bg ? `<img class="r-bg" src="${T.bg}" style="opacity:${Number(T.bg_opacity ?? 0.08)};width:${Number(T.bg_size) || 100}%">` : ""}
+    ${T.logo ? `<div class="r-c"><img class="r-logo" src="${T.logo}" style="width:${Number(T.logo_w) || 46}mm;max-width:100%;max-height:none;height:auto"></div>` : `<div class="r-c r-big">KIDDY TOYS</div>`}
     <div class="r-c">${esc(S.filial?.name || "")}${S.filial?.phone ? " · " + esc(S.filial.phone) : ""}</div>
     ${T.header ? `<div class="r-c r-pre">${esc(T.header)}</div>` : ""}
     ${opt.copy ? `<div class="r-c r-big">NUSXA</div>` : ""}
@@ -653,6 +653,8 @@ K.adminHooks.shablon = () => {
   f.header.value = TPL.header || ""; f.footer.value = TPL.footer || ""; f.rate_qr.checked = TPL.rate_qr !== false;
   f.bg_opacity.value = TPL.bg_opacity ?? 0.08; TPL.qr ||= [];
   f.width.value = String(TPL.width || 80); f.font.value = TPL.font || "m";
+  f.logo_w.value = TPL.logo_w || 46; f.bg_size.value = TPL.bg_size || 100;
+  $("#tp-logo-wv").textContent = f.logo_w.value + " mm"; $("#tp-bg-sv").textContent = f.bg_size.value + "%";
   renderTplQr(); tplPreview();
 };
 function renderTplQr() {
@@ -661,6 +663,8 @@ function renderTplQr() {
 }
 async function tplPreview() {
   $("#tp-logo").src = TPL.logo || ""; $("#tp-logo").hidden = !TPL.logo; $("#tp-bg").src = TPL.bg || ""; $("#tp-bg").hidden = !TPL.bg;
+  $("#tp-logo-x").hidden = !TPL.logo; $("#tp-bg-x").hidden = !TPL.bg;
+  $("#tp-form [name=logo_w]").closest("label").hidden = !TPL.logo; $("#tp-form [name=bg_size]").closest("label").hidden = !TPL.bg;
   const saved = S.settings.receipt_template; S.settings.receipt_template = TPL;
   const demo = { items: [{ name: "LEGO Classic 11014", qty: 1, price: 289000, warranty: 0 }, { name: "Radio boshqariladigan mashina", qty: 1, price: 450000, warranty: 6 }],
     discount: 0, promo_disc: 0, customer: { full_name: "Malika A." } };
@@ -671,13 +675,14 @@ async function tplPreview() {
 $("#tp-form").addEventListener("input", (e) => {
   const f = $("#tp-form"); const k = e.target.dataset;
   if (k.ql) TPL.qr[k.ql].label = e.target.value; else if (k.qu) TPL.qr[k.qu].url = e.target.value;
-  else { TPL.header = f.header.value; TPL.footer = f.footer.value; TPL.rate_qr = f.rate_qr.checked; TPL.bg_opacity = Number(f.bg_opacity.value); TPL.width = Number(f.width.value); TPL.font = f.font.value; }
+  else { TPL.header = f.header.value; TPL.footer = f.footer.value; TPL.rate_qr = f.rate_qr.checked; TPL.bg_opacity = Number(f.bg_opacity.value); TPL.logo_w = Number(f.logo_w.value); TPL.bg_size = Number(f.bg_size.value);
+    $("#tp-logo-wv").textContent = TPL.logo_w + " mm"; $("#tp-bg-sv").textContent = TPL.bg_size + "%"; TPL.width = Number(f.width.value); TPL.font = f.font.value; }
   clearTimeout(tplPreview.t); tplPreview.t = setTimeout(tplPreview, 300);
 });
 $("#tp-form").addEventListener("change", async (e) => {
   if (e.target.tagName === "SELECT") { TPL[e.target.name] = e.target.name === "width" ? Number(e.target.value) : e.target.value; return tplPreview(); }
   if (e.target.type !== "file" || !e.target.files[0]) return;
-  try { TPL[e.target.name] = await shrinkImage(e.target.files[0], e.target.name === "logo" ? 300 : 384, true, e.target.name === "logo" ? "image/png" : "image/jpeg", 0.7); }
+  try { TPL[e.target.name] = await shrinkImage(e.target.files[0], e.target.name === "logo" ? 576 : 384, true, e.target.name === "logo" ? "image/png" : "image/jpeg", 0.7); }
   catch (err) { return toast(errText(err), true); }
   tplPreview();
 });
