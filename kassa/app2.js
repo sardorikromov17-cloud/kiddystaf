@@ -730,13 +730,15 @@ const PO = { rows: [], qty: new Map(), sel: new Set(), f: {} };
 const poKey = (x) => x.product_id + "_" + x.filial_id;
 const poDt = (x) => new Date(x).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const PO_ST = { yozildi: "Yozildi", yuborildi: "Yuborildi", keldi: "Keldi", bekor: "Bekor" };
-async function renderKam(out, f) {
-  const { data, error } = await sb.rpc("low_stock", { p_filial: f.filial });
+async function renderKam(out, f, wh = null) {
+  PO.wh = wh;
+  const { data, error } = wh ? await sb.rpc("low_stock_wh", { p_wh: wh }) : await sb.rpc("low_stock", { p_filial: f.filial });
   if (error) return (out.innerHTML = `<p class="err">${esc(errText(error))}</p>`);
   PO.rows = data; PO.qty = new Map(data.map((x) => [poKey(x), Number(x.suggest)])); PO.sel = new Set(data.filter((x) => Number(x.suggest) > 0).map(poKey));
   const opts = (k, all) => { const c = {}; data.forEach((x) => { const v = x[k] || "—"; c[v] = (c[v] || 0) + 1; });
     return `<option value="">${all}</option>` + Object.entries(c).sort((p, q) => q[1] - p[1]).map(([v, n]) => `<option value="${esc(v)}">${esc(v)} (${n})</option>`).join(""); };
-  out.innerHTML = `<p class="muted small" style="margin-top:0">So'nggi 30 kunlik sotuvga qarab ${S.settings.order_cover_days ?? 21} kunlik zaxira hisoblandi. Kerakli tovarlarni belgilang, sonini to'g'rilang va buyurtmani saqlang.</p>
+  out.innerHTML = `${wh ? `<div class="wh-note"><b>${esc(whName(wh))}</b> — qoldiq va so'nggi 30 kunlik sotuv iBox'dan olinadi (har 15 daqiqada yangilanadi). Kassa filiallariga aralashmaydi.</div>` : ""}
+    <p class="muted small" style="margin-top:0">So'nggi 30 kunlik sotuvga qarab ${S.settings.order_cover_days ?? 21} kunlik zaxira hisoblandi. Kerakli tovarlarni belgilang, sonini to'g'rilang va buyurtmani saqlang.</p>
     <div class="po-f">
       <div class="cp-search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="po-q" placeholder="Tovar nomi yoki artikul"></div>
       <select id="po-brand">${opts("brand", "Barcha firmalar")}</select>
@@ -747,11 +749,12 @@ async function renderKam(out, f) {
     <div id="po-tbl"></div>
     <div class="po-bar">
       <div id="po-sum" class="po-sum"></div>
-      <input id="po-title" placeholder="Buyurtma nomi (masalan: Kiddy Toys)">
+      <input id="po-title" placeholder="Buyurtma nomi (masalan: Kiddy Toys)" value="${wh ? esc(whName(wh)) : ""}">
       <button type="button" class="btn" data-po="xls">Excel</button><button type="button" class="btn" data-po="pdf">PDF</button>
       <button type="button" class="btn" data-po="print">Chop etish</button><button type="button" class="btn primary" data-po="save">Buyurtmani saqlash</button>
     </div>`;
-  ["#po-brand", "#po-grp", "#po-cat", "#po-need"].forEach((s) => $(s).addEventListener("change", () => { const b = $("#po-brand").value; if (b && !$("#po-title").value) $("#po-title").value = b; poTable(); }));
+  ["#po-brand", "#po-grp", "#po-cat", "#po-need"].forEach((s) => $(s).addEventListener("change", () => { const b = $("#po-brand").value; const t = $("#po-title");
+    if (b && (!t.value || t.dataset.auto)) { t.value = wh ? `${whName(wh)} — ${b}` : b; t.dataset.auto = 1; } poTable(); }));
   let tm; $("#po-q").oninput = () => { clearTimeout(tm); tm = setTimeout(poTable, 200); };
   $(".po-bar").onclick = (e) => { const b = e.target.closest("[data-po]"); if (!b) return; b.dataset.po === "save" ? poSave() : poExport(b.dataset.po); };
   poTable();
@@ -796,38 +799,39 @@ function poSum() {
 }
 function poFromPicked() {
   const p = poPicked(); if (!p.length) { toast("Buyurtmaga tovar belgilanmagan", true); return null; }
-  const fil = [...new Set(p.map((x) => x.filial))];
+  const fil = PO.wh ? [whName(PO.wh)] : [...new Set(p.map((x) => x.filial))];
   return { title: $("#po-title").value.trim() || "Buyurtma", filial: fil.join(", "), created_at: new Date().toISOString(), created_name: S.me.full_name, status: null,
     items: p.map((x) => ({ product_id: x.product_id, filial_id: x.filial_id, filial: x.filial, name: x.name, sku: x.sku, unit: x.unit, brand: x.brand, grp: x.grp, qty: x.oq, cost: can("rahbar") ? Number(x.cost || 0) : null })) };
 }
 async function poSave() {
   const o = poFromPicked(); if (!o) return;
-  const byF = {}; o.items.forEach((i) => (byF[i.filial_id] ||= []).push(i));
+  const byF = {}; o.items.forEach((i) => (byF[PO.wh ? "wh" : i.filial_id] ||= []).push(i));
   const ok = await K.uiConfirm("", { title: "Buyurtmani saqlash", ok: "Saqlash",
     html: `<b>${esc(o.title)}</b><br>${o.items.length} xil tovar, ${fmt(o.items.reduce((a, i) => a + i.qty, 0))} dona${Object.keys(byF).length > 1 ? `<br><span class="muted small">Har filial uchun alohida buyurtma yoziladi (${Object.keys(byF).length} ta).</span>` : ""}` });
   if (!ok) return;
   const ids = [];
   for (const [fid, items] of Object.entries(byF)) {
-    const { data, error } = await sb.rpc("po_save", { p: { filial_id: Number(fid), title: o.title, items: items.map((i) => ({ product_id: i.product_id, qty: i.qty })) } });
+    const target = PO.wh ? { wh: PO.wh } : { filial_id: Number(fid) };
+    const { data, error } = await sb.rpc("po_save", { p: { ...target, title: o.title, items: items.map((i) => ({ product_id: i.product_id, qty: i.qty })) } });
     if (error) return toast(errText(error), true); ids.push(data);
   }
   toast(`Buyurtma saqlandi: №${ids.join(", №")}`);
   $$("#th-seg button").forEach((b) => b.classList.toggle("on", b.dataset.v === "buyurtma")); loadTahlil();
 }
-async function renderPOs(out, f) {
+async function renderPOs(out, f, wh = null) {
   let q = sb.from("purchase_orders").select("*, filials(name)").order("id", { ascending: false }).limit(60);
-  if (f.filial) q = q.eq("filial_id", f.filial);
+  if (wh) q = q.eq("wh", wh); else if (f.filial) q = q.eq("filial_id", f.filial);
   const { data, error } = await q; if (error) return (out.innerHTML = `<p class="err">${esc(errText(error))}</p>`);
   PO.saved = new Map(data.map((o) => [o.id, o]));
   const R = can("rahbar");
   out.innerHTML = data.length ? `<table class="tbl"><tr><th>№</th><th>Sana</th><th>Nomi</th><th>Filial</th><th>Yozdi</th><th class="r">Tovar</th><th class="r">Dona</th>${R ? `<th class="r">Summa</th>` : ""}<th>Holat</th><th></th></tr>
-    ${data.map((o) => `<tr data-id="${o.id}"><td><b>${o.id}</b></td><td>${K.dt(o.created_at)}</td><td>${esc(o.title || "—")}</td><td>${esc(o.filials?.name || "")}</td><td>${esc(o.created_name || "")}</td>
+    ${data.map((o) => `<tr data-id="${o.id}"><td><b>${o.id}</b></td><td>${K.dt(o.created_at)}</td><td>${esc(o.title || "—")}</td><td>${esc(o.filials?.name || (o.wh ? whName(o.wh) : ""))}</td><td>${esc(o.created_name || "")}</td>
       <td class="r">${o.items.length}</td><td class="r">${fmt(o.total_qty)}</td>${R ? `<td class="r">${o.total_cost != null ? fmt(o.total_cost) : "—"}</td>` : ""}
       <td><select data-st>${Object.entries(PO_ST).map(([k, v]) => `<option value="${k}" ${o.status === k ? "selected" : ""}>${v}</option>`).join("")}</select></td>
       <td><div class="acts"><button class="btn" data-a="view">Ko'rish</button><button class="btn" data-a="xls">Excel</button><button class="btn" data-a="pdf">PDF</button><button class="btn" data-a="print">Chop etish</button></div></td></tr>`).join("")}</table>`
     : `<div class="empty"><p>Hali buyurtma yozilmagan</p><small>«Kam qolgan / buyurtma» bo'limida tovarlarni belgilab saqlang</small></div>`;
   const t = out.querySelector("table"); if (!t) return;
-  const doc = (id) => { const o = PO.saved.get(id); return { ...o, filial: o.filials?.name || "" }; };
+  const doc = (id) => { const o = PO.saved.get(id); return { ...o, filial: o.filials?.name || (o.wh ? whName(o.wh) : "") }; };
   t.onclick = (e) => { const b = e.target.closest("[data-a]"); if (!b) return; const o = doc(Number(b.closest("tr").dataset.id));
     if (b.dataset.a === "view") K.uiAlert(`Buyurtma №${o.id} — ${o.title || ""}`, poHtml(o, false)); else poOut(o, b.dataset.a); };
   t.onchange = async (e) => { if (e.target.dataset.st === undefined) return; const id = Number(e.target.closest("tr").dataset.id);
@@ -874,7 +878,21 @@ async function poOut(o, kind) {
 
 // ================= ADMIN: tahlil =================
 seg("#th-seg", () => loadTahlil());
-K.adminHooks.tahlil = () => { const f = $("#th-f"); if (!f.from.value) { f.from.value = K.todayStr(30); f.to.value = K.todayStr(); } K.ensureFilials(); loadTahlil(); };
+// Kassasiz iBox omborlari (Xabibiy showroom) — faqat «Kam qolgan / buyurtma» va «Buyurtmalar» uchun, kassa filiallariga aralashmaydi
+const EXT_WH = () => (Array.isArray(S.settings.ext_warehouses) && S.settings.ext_warehouses.length ? S.settings.ext_warehouses : [{ code: "xabibiy", name: "XABIBIY SHOWROOM" }]);
+const canWh = () => can("rahbar") || (["mudir", "omborchi"].includes(ROLE()) && !S.me?.filial_id);
+const whName = (c) => EXT_WH().find((w) => w.code === c)?.name || c;
+const thWh = () => { const v = $("#th-f [name=filial]")?.value || ""; return v.startsWith("wh:") ? v.slice(3) : null; };
+K.adminHooks.tahlil = async () => {
+  const f = $("#th-f"); if (!f.from.value) { f.from.value = K.todayStr(30); f.to.value = K.todayStr(); }
+  await K.ensureFilials();
+  const sel = f.filial;
+  if (canWh() && sel && !sel.querySelector("optgroup")) {
+    sel.insertAdjacentHTML("beforeend", `<optgroup label="iBox omborlari (kassasiz)">${EXT_WH().map((w) => `<option value="wh:${esc(w.code)}">${esc(w.name)} (iBox)</option>`).join("")}</optgroup>`);
+    sel.closest(".fil-only").hidden = false;
+  }
+  loadTahlil();
+};
 $("#th-f").addEventListener("submit", (e) => { e.preventDefault(); loadTahlil(); });
 $("#th-xls").onclick = () => segVal("#th-seg") === "kam" ? poExport("xls") : exportTables("Tahlil " + segVal("#th-seg"), $$("#th-out table").map((el, i) => ({ el, name: i ? "Batafsil" : segVal("#th-seg") })));
 async function loadTahlil() {
@@ -883,7 +901,9 @@ async function loadTahlil() {
   out.innerHTML = `<p class="muted">Yuklanmoqda…</p>`;
   const err = (e) => (out.innerHTML = `<p class="err">${esc(errText(e))}</p>`);
   const R = can("rahbar");
-  if (v === "kam") { return renderKam(out, f); } else if (v === "buyurtma") { return renderPOs(out, f); } else if (v === "olik") {
+  const wh = thWh();
+  if (wh && !["kam", "buyurtma"].includes(v)) return (out.innerHTML = `<div class="empty"><p>${esc(whName(wh))} — kassasiz iBox ombori</p><small>Uning uchun faqat «Kam qolgan / buyurtma» va «Buyurtmalar» bo'limlari ishlaydi. Boshqa tahlillar uchun kassa filialini tanlang.</small></div>`);
+  if (v === "kam") { return renderKam(out, f, wh); } else if (v === "buyurtma") { return renderPOs(out, f, wh); } else if (v === "olik") {
     const { data, error } = await sb.rpc("dead_stock", { p_filial: f.filial, p_days: null }); if (error) return err(error);
     const tot = data.reduce((a, x) => a + Number(x.price_sum || 0), 0);
     out.innerHTML = `<p class="muted small">${S.settings.dead_stock_days ?? 60} kundan beri sotilmagan tovarlar: <b>${data.length}</b> ta, do'kon narxida <b>${fmt(tot)}</b> so'm. Chegirmaga chiqarish yoki boshqa filialga ko'chirishni o'ylab ko'ring.</p>

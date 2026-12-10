@@ -562,3 +562,4 @@ label{gap:7px}
 .mdl .po-doc{max-height:60vh;overflow:auto}
 @media print{#print-area.doc-mode{width:auto!important;padding:0!important;font-family:Arial,sans-serif!important;font-size:10pt!important;position:static}}
 @media (max-width:1000px){.po-f{grid-template-columns:1fr 1fr}.po-bar input{width:100%}}
+.wh-note{background:#EEF0F8;border:1px solid #D9DDF0;border-radius:10px;padding:10px 14px;font-size:13px;color:var(--ink2);margin-bottom:10px}
