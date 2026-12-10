@@ -536,7 +536,7 @@ label{gap:7px}
 .dc-now{background:#FFF8EB;border:1px solid #F6DFB4;border-radius:10px;padding:9px 12px;font-size:12.5px;color:#7C4A03}
 
 /* ===== Buyurtma (kam qolgan tovarlar) ===== */
-.po-f{display:grid;grid-template-columns:minmax(200px,1.4fr) repeat(3,minmax(150px,1fr)) auto;gap:10px;align-items:center;margin:4px 0 14px}
+.po-f{display:grid;grid-template-columns:minmax(180px,1.4fr) repeat(3,minmax(130px,1fr)) auto auto;gap:10px;align-items:center;margin:4px 0 14px}
 .po-f select,.po-f input{height:40px}
 .po-chk{flex-direction:row;align-items:center;gap:7px;color:var(--ink2);font-size:13px;white-space:nowrap}
 .po-chk input{width:16px;height:16px;accent-color:var(--brand)}
@@ -563,3 +563,8 @@ label{gap:7px}
 @media print{#print-area.doc-mode{width:auto!important;padding:0!important;font-family:Arial,sans-serif!important;font-size:10pt!important;position:static}}
 @media (max-width:1000px){.po-f{grid-template-columns:1fr 1fr}.po-bar input{width:100%}}
 .wh-note{background:#EEF0F8;border:1px solid #D9DDF0;border-radius:10px;padding:10px 14px;font-size:13px;color:var(--ink2);margin-bottom:10px}
+.po-pk{white-space:nowrap}
+.po-pe{border:0;background:transparent;color:var(--faint);cursor:pointer;font-size:13px;padding:2px 4px;margin-left:2px}
+.po-pe:hover{color:var(--brand)}
+.po-pq{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.po-pq small{font-size:11px;color:var(--muted);white-space:nowrap}

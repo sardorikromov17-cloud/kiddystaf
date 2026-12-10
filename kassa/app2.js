@@ -734,7 +734,10 @@ async function renderKam(out, f, wh = null) {
   PO.wh = wh;
   const { data, error } = wh ? await sb.rpc("low_stock_wh", { p_wh: wh }) : await sb.rpc("low_stock", { p_filial: f.filial });
   if (error) return (out.innerHTML = `<p class="err">${esc(errText(error))}</p>`);
-  PO.rows = data; PO.qty = new Map(data.map((x) => [poKey(x), Number(x.suggest)])); PO.sel = new Set(data.filter((x) => Number(x.suggest) > 0).map(poKey));
+  try { PO.packMode = localStorage.getItem("kp_po_pack") !== "0"; } catch { PO.packMode = true; }
+  // qadoq rejimida tavsiya to'liq qadoqqa yaxlitlanadi
+  const sug = (x) => { const s = Number(x.suggest) || 0, pk = Number(x.pack) || 0; return PO.packMode && pk > 1 && s > 0 ? Math.ceil(s / pk) * pk : s; };
+  PO.rows = data; PO.qty = new Map(data.map((x) => [poKey(x), sug(x)])); PO.sel = new Set(data.filter((x) => Number(x.suggest) > 0).map(poKey));
   const opts = (k, all) => { const c = {}; data.forEach((x) => { const v = x[k] || "—"; c[v] = (c[v] || 0) + 1; });
     return `<option value="">${all}</option>` + Object.entries(c).sort((p, q) => q[1] - p[1]).map(([v, n]) => `<option value="${esc(v)}">${esc(v)} (${n})</option>`).join(""); };
   out.innerHTML = `${wh ? `<div class="wh-note"><b>${esc(whName(wh))}</b> — qoldiq va so'nggi 30 kunlik sotuv iBox'dan olinadi (har 15 daqiqada yangilanadi). Kassa filiallariga aralashmaydi.</div>` : ""}
@@ -745,6 +748,7 @@ async function renderKam(out, f, wh = null) {
       <select id="po-grp">${opts("grp", "Barcha guruhlar")}</select>
       <select id="po-cat">${opts("category", "Barcha kategoriyalar")}</select>
       <label class="po-chk"><input type="checkbox" id="po-need" checked> Faqat buyurtma kerak</label>
+      <label class="po-chk" title="Buyurtma sonini karobka/blokda yozish (qadoq hajmi iBox'dan yoki qo'lda)"><input type="checkbox" id="po-pack" ${PO.packMode ? "checked" : ""}> Qadoqda kiritish</label>
     </div>
     <div id="po-tbl"></div>
     <div class="po-bar">
@@ -756,6 +760,9 @@ async function renderKam(out, f, wh = null) {
   ["#po-brand", "#po-grp", "#po-cat", "#po-need"].forEach((s) => $(s).addEventListener("change", () => { const b = $("#po-brand").value; const t = $("#po-title");
     if (b && (!t.value || t.dataset.auto)) { t.value = wh ? `${whName(wh)} — ${b}` : b; t.dataset.auto = 1; } poTable(); }));
   let tm; $("#po-q").oninput = () => { clearTimeout(tm); tm = setTimeout(poTable, 200); };
+  $("#po-pack").onchange = (e) => { PO.packMode = e.target.checked; try { localStorage.setItem("kp_po_pack", PO.packMode ? "1" : "0"); } catch { /* yo'q */ }
+    if (PO.packMode) PO.rows.forEach((x) => { const k = poKey(x), q = PO.qty.get(k) || 0, pk = Number(x.pack) || 0; if (pk > 1 && q > 0) PO.qty.set(k, Math.ceil(q / pk) * pk); });
+    poTable(); };
   $(".po-bar").onclick = (e) => { const b = e.target.closest("[data-po]"); if (!b) return; b.dataset.po === "save" ? poSave() : poExport(b.dataset.po); };
   poTable();
 }
@@ -765,25 +772,48 @@ function poVisible() {
     && (!need || Number(x.suggest) > 0) && (!q || (x.name + " " + (x.sku || "")).toLowerCase().includes(q)));
 }
 function poTable() {
+  const mgrPack = can("rahbar", "mudir") || ROLE() === "omborchi";
   const R = can("rahbar"), multi = new Set(PO.rows.map((x) => x.filial_id)).size > 1, list = poVisible();
   const allOn = list.length && list.every((x) => PO.sel.has(poKey(x)));
   $("#po-tbl").innerHTML = list.length ? `<div class="po-scroll"><table class="tbl po-t"><tr><th class="ck"><input type="checkbox" id="po-all" ${allOn ? "checked" : ""} title="Hammasini belgilash"></th><th>Tovar</th>${multi ? "<th>Filial</th>" : ""}
-      <th class="r">Bo'sh qoldiq</th><th class="r">Min</th><th class="r">30 kunda</th><th class="r">Kuniga</th><th class="r">Buyurtma</th>${R ? `<th class="r">Tannarx</th><th class="r">Summa</th>` : ""}</tr>
+      <th class="r">Bo'sh qoldiq</th><th class="r">Min</th><th class="r">30 kunda</th><th class="r">Kuniga</th><th>Qadoq</th><th class="r">Buyurtma${PO.packMode ? "<br><small>qadoq / dona</small>" : ""}</th>${R ? `<th class="r">Tannarx</th><th class="r">Summa</th>` : ""}</tr>
     ${list.map((x) => { const k = poKey(x), on = PO.sel.has(k), q = PO.qty.get(k) || 0; return `<tr data-k="${k}" class="${on ? "on" : ""}">
       <td class="ck"><input type="checkbox" data-ck ${on ? "checked" : ""}></td>
       <td><div class="po-nm">${esc(x.name)}</div><small class="muted">${[x.sku, x.brand, x.grp].filter(Boolean).map(esc).join(" · ")}</small></td>${multi ? `<td>${esc(x.filial)}</td>` : ""}
       <td class="r"><b class="${Number(x.qty) - Number(x.reserved) <= 0 ? "red" : ""}">${fmt(Number(x.qty) - Number(x.reserved))}</b></td><td class="r">${fmt(x.min_qty)}</td>
       <td class="r">${fmt(x.sold_30)}</td><td class="r">${x.per_day}</td>
-      <td class="r"><input type="number" min="0" step="1" data-q value="${q}" class="po-q"></td>
+      <td class="po-pk">${Number(x.pack) > 1 ? `<span class="tag">${esc(x.pack_name || "qadoq")} · ${fmt(x.pack)}</span>` : `<span class="muted small">—</span>`}${mgrPack ? `<button type="button" class="po-pe" data-pe title="Qadoq hajmini o'zgartirish">✎</button>` : ""}</td>
+      <td class="r">${PO.packMode && Number(x.pack) > 1
+        ? `<div class="po-pq"><input type="number" min="0" step="1" data-pq value="${+(q / Number(x.pack)).toFixed(2)}" class="po-q"><small data-dn>${fmt(q)} dona</small></div>`
+        : `<input type="number" min="0" step="1" data-q value="${q}" class="po-q">`}</td>
       ${R ? `<td class="r">${fmt(x.cost)}</td><td class="r" data-s>${fmt(q * Number(x.cost || 0))}</td>` : ""}</tr>`; }).join("")}</table></div>`
     : `<div class="empty"><p>Bu filtr bo'yicha tovar yo'q</p><small>Filtrni o'zgartiring yoki «Faqat buyurtma kerak» belgisini olib tashlang</small></div>`;
   const t = $("#po-tbl table");
   if (t) {
+    t.onclick = async (e) => {
+      if (!e.target.closest("[data-pe]")) return;
+      const k = e.target.closest("tr[data-k]").dataset.k; const x = PO.rows.find((r) => poKey(r) === k);
+      const res = await K.modal({ title: "Qadoq hajmi", ok: "Saqlash",
+        body: `<p class="mdl-text"><b>${esc(x.name)}</b></p>
+          <div class="frow2"><label>Bitta qadoqda necha dona<input name="k" type="number" min="1" inputmode="numeric" value="${Number(x.pack) > 1 ? x.pack : ""}" autofocus></label>
+          <label>Qadoq nomi<input name="n" value="${esc(x.pack_name || "karobka")}" placeholder="karobka, blok…"></label></div>
+          <p class="muted small">Bo'sh qoldirsangiz, qo'lda kiritilgan hajm o'chadi va iBox'dagi o'lchov birligi ishlatiladi (bo'lsa).</p>`,
+        onOk: async (f) => { const kk = f.k.value === "" ? null : Number(f.k.value); if (kk != null && !(kk >= 1)) throw new Error("Hajm noto'g'ri");
+          const { error } = await sb.rpc("set_pack", { p_product: x.product_id, p_qty: kk, p_name: f.n.value }); if (error) throw error; return { k: kk, n: f.n.value }; } });
+      if (!res) return;
+      PO.rows.filter((r) => r.product_id === x.product_id).forEach((r) => { if (res.k != null) { r.pack = res.k; r.pack_name = res.n || "qadoq"; } else { r.pack = null; } });
+      toast("Qadoq hajmi saqlandi"); poTable();
+    };
     t.onchange = (e) => {
       if (e.target.id === "po-all") { list.forEach((x) => (e.target.checked ? PO.sel.add(poKey(x)) : PO.sel.delete(poKey(x)))); return poTable(); }
       const tr = e.target.closest("tr[data-k]"); if (!tr) return; const k = tr.dataset.k;
       if (e.target.dataset.ck !== undefined) { e.target.checked ? PO.sel.add(k) : PO.sel.delete(k); tr.classList.toggle("on", e.target.checked); }
-      if (e.target.dataset.q !== undefined) { const v = Math.max(0, Math.round(Number(e.target.value) || 0)); e.target.value = v; PO.qty.set(k, v);
+      if (e.target.dataset.q !== undefined || e.target.dataset.pq !== undefined) {
+        const x0 = PO.rows.find((r) => poKey(r) === k); const pk = Number(x0.pack) || 1;
+        let v;
+        if (e.target.dataset.pq !== undefined) { const n = Math.max(0, Math.round(Number(e.target.value) || 0)); e.target.value = n; v = n * pk; tr.querySelector("[data-dn]").textContent = fmt(v) + " dona"; }
+        else { v = Math.max(0, Math.round(Number(e.target.value) || 0)); e.target.value = v; }
+        PO.qty.set(k, v);
         if (v > 0 && !PO.sel.has(k)) { PO.sel.add(k); tr.classList.add("on"); tr.querySelector("[data-ck]").checked = true; }
         const x = PO.rows.find((r) => poKey(r) === k); const s = tr.querySelector("[data-s]"); if (s) s.textContent = fmt(v * Number(x.cost || 0)); }
       poSum();
@@ -801,7 +831,9 @@ function poFromPicked() {
   const p = poPicked(); if (!p.length) { toast("Buyurtmaga tovar belgilanmagan", true); return null; }
   const fil = PO.wh ? [whName(PO.wh)] : [...new Set(p.map((x) => x.filial))];
   return { title: $("#po-title").value.trim() || "Buyurtma", filial: fil.join(", "), created_at: new Date().toISOString(), created_name: S.me.full_name, status: null,
-    items: p.map((x) => ({ product_id: x.product_id, filial_id: x.filial_id, filial: x.filial, name: x.name, sku: x.sku, unit: x.unit, brand: x.brand, grp: x.grp, qty: x.oq, cost: can("rahbar") ? Number(x.cost || 0) : null })) };
+    items: p.map((x) => { const pk = Number(x.pack) > 1 ? Number(x.pack) : null;
+      return { product_id: x.product_id, filial_id: x.filial_id, filial: x.filial, name: x.name, sku: x.sku, unit: x.unit, brand: x.brand, grp: x.grp, qty: x.oq,
+        pack: pk, pack_name: pk ? x.pack_name || "qadoq" : null, packs: pk ? +(x.oq / pk).toFixed(2) : null, cost: can("rahbar") ? Number(x.cost || 0) : null }; }) };
 }
 async function poSave() {
   const o = poFromPicked(); if (!o) return;
@@ -812,7 +844,7 @@ async function poSave() {
   const ids = [];
   for (const [fid, items] of Object.entries(byF)) {
     const target = PO.wh ? { wh: PO.wh } : { filial_id: Number(fid) };
-    const { data, error } = await sb.rpc("po_save", { p: { ...target, title: o.title, items: items.map((i) => ({ product_id: i.product_id, qty: i.qty })) } });
+    const { data, error } = await sb.rpc("po_save", { p: { ...target, title: o.title, items: items.map((i) => ({ product_id: i.product_id, qty: i.qty, pack: i.pack, packs: i.packs, pack_name: i.pack_name })) } });
     if (error) return toast(errText(error), true); ids.push(data);
   }
   toast(`Buyurtma saqlandi: №${ids.join(", №")}`);
@@ -838,21 +870,29 @@ async function renderPOs(out, f, wh = null) {
     const { error } = await sb.rpc("po_status", { p_id: id, p_status: e.target.value }); error ? toast(errText(error), true) : toast("Holat saqlandi"); };
 }
 function poExport(kind) { const o = poFromPicked(); if (o) poOut(o, kind); }
-const poCols = (o) => { const multi = new Set(o.items.map((i) => i.filial_id ?? 0)).size > 1, cost = o.items.some((i) => i.cost != null);
-  return { multi, cost, head: ["№", "Tovar", "Artikul", "Firma", ...(multi ? ["Filial"] : []), "Soni", ...(cost ? ["Tannarx", "Summa"] : [])],
-    rows: o.items.map((i, n) => [n + 1, i.name, i.sku || "", i.brand || "", ...(multi ? [i.filial || ""] : []), i.qty, ...(cost ? [Number(i.cost || 0), i.qty * Number(i.cost || 0)] : [])]) }; };
+const poCols = (o) => {
+  const multi = new Set(o.items.map((i) => i.filial_id ?? 0)).size > 1, cost = o.items.some((i) => i.cost != null), pk = o.items.some((i) => Number(i.pack) > 1);
+  const cols = [["№", 1, (i, n) => n + 1], ["Tovar", 0, (i) => i.name], ["Artikul", 0, (i) => i.sku || ""], ["Firma", 0, (i) => i.brand || ""],
+    ...(multi ? [["Filial", 0, (i) => i.filial || ""]] : []),
+    ...(pk ? [["Qadoq", 0, (i) => (Number(i.pack) > 1 ? `${i.pack_name || "qadoq"} ${i.pack}` : "")], ["Qadoq soni", 1, (i) => (Number(i.pack) > 1 ? Number(i.packs ?? +(i.qty / i.pack).toFixed(2)) : "")]] : []),
+    ["Soni (dona)", 1, (i) => Number(i.qty)],
+    ...(cost ? [["Tannarx", 1, (i) => Number(i.cost || 0)], ["Summa", 1, (i) => Number(i.qty) * Number(i.cost || 0)]] : [])];
+  const sum = (j) => o.items.reduce((a, i, n) => a + (Number(cols[j][2](i, n)) || 0), 0);
+  const tot = cols.map((c, j) => (j === 1 ? `Jami: ${o.items.length} xil` : ["Qadoq soni", "Soni (dona)", "Summa"].includes(c[0]) ? sum(j) : ""));
+  return { multi, cost, head: cols.map((c) => c[0]), num: cols.map((c) => !!c[1]), rows: o.items.map((i, n) => cols.map((c) => c[2](i, n))), tot };
+};
 function poHtml(o, forPrint) {
-  const c = poCols(o), tq = o.items.reduce((a, i) => a + Number(i.qty), 0), tc = o.items.reduce((a, i) => a + Number(i.qty) * Number(i.cost || 0), 0);
+  const c = poCols(o); const cell = (v, i) => `<td class="${c.num[i] ? "r" : ""}">${typeof v === "number" && i > 0 ? fmt(v) : esc(v)}</td>`;
   return `<div class="po-doc">${forPrint ? `<h1>Buyurtma${o.id ? " №" + o.id : ""}${o.title ? " — " + esc(o.title) : ""}</h1>` : ""}
     <p class="po-meta">${esc(o.filial || "")} · ${poDt(o.created_at)} · ${esc(o.created_name || "")}${o.status ? " · " + PO_ST[o.status] : ""}</p>
-    <table><tr>${c.head.map((h, i) => `<th class="${i === 0 || i >= c.head.length - (c.cost ? 3 : 1) ? "r" : ""}">${h}</th>`).join("")}</tr>
-    ${c.rows.map((r) => `<tr>${r.map((v, i) => `<td class="${i === 0 || i >= r.length - (c.cost ? 3 : 1) ? "r" : ""}">${typeof v === "number" && i > 0 ? fmt(v) : esc(v)}</td>`).join("")}</tr>`).join("")}
-    <tr class="tot"><td colspan="${c.head.length - (c.cost ? 3 : 1)}">Jami: ${o.items.length} xil tovar</td><td class="r">${fmt(tq)}</td>${c.cost ? `<td></td><td class="r">${fmt(tc)}</td>` : ""}</tr></table></div>`;
+    <table><tr>${c.head.map((h, i) => `<th class="${c.num[i] ? "r" : ""}">${h}</th>`).join("")}</tr>
+    ${c.rows.map((r) => `<tr>${r.map(cell).join("")}</tr>`).join("")}
+    <tr class="tot">${c.tot.map(cell).join("")}</tr></table></div>`;
 }
 async function poOut(o, kind) {
   const name = `Buyurtma${o.id ? " " + o.id : ""} ${o.title || ""}`.trim();
   const c = poCols(o);
-  if (kind === "xls") return exportRows(name, c.head, [...c.rows, [], ["", "Jami", "", "", ...(c.multi ? [""] : []), o.items.reduce((a, i) => a + Number(i.qty), 0)]]);
+  if (kind === "xls") return exportRows(name, c.head, [...c.rows, [], c.tot]);
   if (kind === "print") {
     const area = $("#print-area"); area.className = "doc-mode";
     area.innerHTML = `<style>@page{size:A4;margin:12mm}</style>` + poHtml(o, true);
@@ -862,11 +902,9 @@ async function poOut(o, kind) {
     toast("PDF tayyorlanmoqda…");
     try { await loadScript(PDF_URL); await loadScript(PDF_FONTS); } catch (e) { return toast(errText(e), true); }
     const pm = window.pdfMake; if (!pm) return toast("PDF kutubxonasi yuklanmadi", true);
-    const numIdx = (i) => i === 0 || i >= c.head.length - (c.cost ? 3 : 1);
-    const body = [c.head.map((h, i) => ({ text: h, bold: true, fillColor: "#EEF0F8", alignment: numIdx(i) ? "right" : "left" })),
-      ...c.rows.map((r) => r.map((v, i) => ({ text: typeof v === "number" && i > 0 ? fmt(v) : String(v), alignment: numIdx(i) ? "right" : "left" })))];
-    const tq = o.items.reduce((a, i) => a + Number(i.qty), 0), tc = o.items.reduce((a, i) => a + Number(i.qty) * Number(i.cost || 0), 0);
-    body.push(c.head.map((h, i) => ({ text: i === 1 ? `Jami: ${o.items.length} xil` : i === c.head.length - (c.cost ? 3 : 1) ? fmt(tq) : c.cost && i === c.head.length - 1 ? fmt(tc) : "", bold: true, alignment: numIdx(i) ? "right" : "left" })));
+    const body = [c.head.map((h, i) => ({ text: h, bold: true, fillColor: "#EEF0F8", alignment: c.num[i] ? "right" : "left" })),
+      ...c.rows.map((r) => r.map((v, i) => ({ text: typeof v === "number" && i > 0 ? fmt(v) : String(v), alignment: c.num[i] ? "right" : "left" }))),
+      c.tot.map((v, i) => ({ text: typeof v === "number" ? fmt(v) : String(v), bold: true, alignment: c.num[i] ? "right" : "left" }))];
     const widths = c.head.map((h, i) => (i === 1 ? "*" : "auto"));
     pm.createPdf({ pageSize: "A4", pageMargins: [28, 32, 28, 32], defaultStyle: { fontSize: 9 },
       content: [{ text: `Buyurtma${o.id ? " №" + o.id : ""}${o.title ? " — " + o.title : ""}`, fontSize: 15, bold: true, margin: [0, 0, 0, 4] },
