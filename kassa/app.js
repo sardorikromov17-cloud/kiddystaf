@@ -781,7 +781,7 @@ function printArea() {
   fr.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
   document.body.appendChild(fr);
   const css = new URL("style.css", location.href).href;
-  const T = S.settings?.receipt_template || {}; const lbl = area.classList.contains("lbl-mode");
+  const T = S.settings?.receipt_template || {}; const lbl = area.classList.contains("lbl-mode") || area.classList.contains("doc-mode");
   const fs = { s: 10, m: 11.5, l: 13 }[T.font || "m"];
   const wcss = lbl ? "" : Number(T.width) === 58
     ? `@media print{@page{size:58mm auto;margin:0}#print-area{width:50mm!important;padding:1.5mm 2mm!important;font-size:${fs - 1}px!important}}`

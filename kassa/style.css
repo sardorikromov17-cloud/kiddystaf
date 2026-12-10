@@ -534,3 +534,31 @@ label{gap:7px}
 .d-x:hover{background:#C93838;color:#fff}
 .d-sum{font-weight:600}
 .dc-now{background:#FFF8EB;border:1px solid #F6DFB4;border-radius:10px;padding:9px 12px;font-size:12.5px;color:#7C4A03}
+
+/* ===== Buyurtma (kam qolgan tovarlar) ===== */
+.po-f{display:grid;grid-template-columns:minmax(200px,1.4fr) repeat(3,minmax(150px,1fr)) auto;gap:10px;align-items:center;margin:4px 0 14px}
+.po-f select,.po-f input{height:40px}
+.po-chk{flex-direction:row;align-items:center;gap:7px;color:var(--ink2);font-size:13px;white-space:nowrap}
+.po-chk input{width:16px;height:16px;accent-color:var(--brand)}
+.po-scroll{max-height:58vh;overflow:auto;border:1px solid var(--line);border-radius:12px}
+.po-t{margin:0}
+.po-t tr:first-child th{position:sticky;top:0;background:#F8F9FC;z-index:1}
+.po-t th.ck,.po-t td.ck{width:34px;text-align:center}
+.po-t input[type=checkbox]{width:16px;height:16px;accent-color:var(--brand)}
+.po-t tr.on td{background:#F5F6FC}
+.po-t .po-nm{font-weight:500}
+.po-q{width:76px!important;min-width:0!important;height:34px;text-align:right;font-weight:600}
+.po-bar{position:sticky;bottom:0;display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px;padding:12px 14px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 -4px 16px rgba(20,24,60,.05)}
+.po-sum{flex:1 1 260px;font-size:13px;color:var(--ink2)}
+.po-bar input{width:240px;height:38px}
+.po-bar .btn{height:38px}
+.po-doc h1{font-size:16pt;margin:0 0 4px}
+.po-meta{color:#555;margin:0 0 10px;font-size:10pt}
+.po-doc table{width:100%;border-collapse:collapse;font-size:10pt}
+.po-doc th,.po-doc td{border:1px solid #bbb;padding:4px 6px;text-align:left;vertical-align:top}
+.po-doc th{background:#EEF0F8}
+.po-doc .r{text-align:right}
+.po-doc .tot td{font-weight:700;background:#F7F7F7}
+.mdl .po-doc{max-height:60vh;overflow:auto}
+@media print{#print-area.doc-mode{width:auto!important;padding:0!important;font-family:Arial,sans-serif!important;font-size:10pt!important;position:static}}
+@media (max-width:1000px){.po-f{grid-template-columns:1fr 1fr}.po-bar input{width:100%}}
