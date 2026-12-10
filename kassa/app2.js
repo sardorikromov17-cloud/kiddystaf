@@ -737,7 +737,8 @@ async function renderKam(out, f, wh = null) {
   try { PO.packMode = localStorage.getItem("kp_po_pack") !== "0"; } catch { PO.packMode = true; }
   // qadoq rejimida tavsiya to'liq qadoqqa yaxlitlanadi
   const sug = (x) => { const s = Number(x.suggest) || 0, pk = Number(x.pack) || 0; return PO.packMode && pk > 1 && s > 0 ? Math.ceil(s / pk) * pk : s; };
-  PO.rows = data; PO.qty = new Map(data.map((x) => [poKey(x), sug(x)])); PO.sel = new Set(data.filter((x) => Number(x.suggest) > 0).map(poKey));
+  PO.rows = data; PO.qty = new Map(data.map((x) => [poKey(x), sug(x)])); PO.auto = new Map(PO.qty); // auto — o'zgartirilmagan tavsiyalar
+  PO.sel = new Set(data.filter((x) => Number(x.suggest) > 0).map(poKey));
   const opts = (k, all) => { const c = {}; data.forEach((x) => { const v = x[k] || "—"; c[v] = (c[v] || 0) + 1; });
     return `<option value="">${all}</option>` + Object.entries(c).sort((p, q) => q[1] - p[1]).map(([v, n]) => `<option value="${esc(v)}">${esc(v)} (${n})</option>`).join(""); };
   out.innerHTML = `${wh ? `<div class="wh-note"><b>${esc(whName(wh))}</b> — qoldiq va so'nggi 30 kunlik sotuv iBox'dan olinadi (har 15 daqiqada yangilanadi). Kassa filiallariga aralashmaydi.</div>` : ""}
@@ -748,7 +749,7 @@ async function renderKam(out, f, wh = null) {
       <select id="po-grp">${opts("grp", "Barcha guruhlar")}</select>
       <select id="po-cat">${opts("category", "Barcha kategoriyalar")}</select>
       <label class="po-chk"><input type="checkbox" id="po-need" checked> Faqat buyurtma kerak</label>
-      <label class="po-chk" title="Buyurtma sonini karobka/blokda yozish (qadoq hajmi iBox'dan yoki qo'lda)"><input type="checkbox" id="po-pack" ${PO.packMode ? "checked" : ""}> Qadoqda kiritish</label>
+      <label class="po-chk" title="Tavsiya etilgan sonni to'liq karobka/blokka yaxlitlash (qadog'i ma'lum tovarlarda)"><input type="checkbox" id="po-pack" ${PO.packMode ? "checked" : ""}> Tavsiyani qadoqqa yaxlitlash</label>
     </div>
     <div id="po-tbl"></div>
     <div class="po-bar">
@@ -761,7 +762,7 @@ async function renderKam(out, f, wh = null) {
     if (b && (!t.value || t.dataset.auto)) { t.value = wh ? `${whName(wh)} — ${b}` : b; t.dataset.auto = 1; } poTable(); }));
   let tm; $("#po-q").oninput = () => { clearTimeout(tm); tm = setTimeout(poTable, 200); };
   $("#po-pack").onchange = (e) => { PO.packMode = e.target.checked; try { localStorage.setItem("kp_po_pack", PO.packMode ? "1" : "0"); } catch { /* yo'q */ }
-    if (PO.packMode) PO.rows.forEach((x) => { const k = poKey(x), q = PO.qty.get(k) || 0, pk = Number(x.pack) || 0; if (pk > 1 && q > 0) PO.qty.set(k, Math.ceil(q / pk) * pk); });
+    PO.rows.forEach((x) => { const k = poKey(x), s = Number(x.suggest) || 0, pk = Number(x.pack) || 0; if (pk > 1 && s > 0 && PO.qty.get(k) === PO.auto.get(k)) { const v = PO.packMode ? Math.ceil(s / pk) * pk : s; PO.qty.set(k, v); PO.auto.set(k, v); } });
     poTable(); };
   $(".po-bar").onclick = (e) => { const b = e.target.closest("[data-po]"); if (!b) return; b.dataset.po === "save" ? poSave() : poExport(b.dataset.po); };
   poTable();
@@ -776,16 +777,15 @@ function poTable() {
   const R = can("rahbar"), multi = new Set(PO.rows.map((x) => x.filial_id)).size > 1, list = poVisible();
   const allOn = list.length && list.every((x) => PO.sel.has(poKey(x)));
   $("#po-tbl").innerHTML = list.length ? `<div class="po-scroll"><table class="tbl po-t"><tr><th class="ck"><input type="checkbox" id="po-all" ${allOn ? "checked" : ""} title="Hammasini belgilash"></th><th>Tovar</th>${multi ? "<th>Filial</th>" : ""}
-      <th class="r">Bo'sh qoldiq</th><th class="r">Min</th><th class="r">30 kunda</th><th class="r">Kuniga</th><th>Qadoq</th><th class="r">Buyurtma${PO.packMode ? "<br><small>qadoq / dona</small>" : ""}</th>${R ? `<th class="r">Tannarx</th><th class="r">Summa</th>` : ""}</tr>
+      <th class="r">Bo'sh qoldiq</th><th class="r">Min</th><th class="r">30 kunda</th><th class="r">Kuniga</th><th>Qadoq</th><th class="r">Qadoq soni</th><th class="r">Dona</th>${R ? `<th class="r">Tannarx</th><th class="r">Summa</th>` : ""}</tr>
     ${list.map((x) => { const k = poKey(x), on = PO.sel.has(k), q = PO.qty.get(k) || 0; return `<tr data-k="${k}" class="${on ? "on" : ""}">
       <td class="ck"><input type="checkbox" data-ck ${on ? "checked" : ""}></td>
       <td><div class="po-nm">${esc(x.name)}</div><small class="muted">${[x.sku, x.brand, x.grp].filter(Boolean).map(esc).join(" · ")}</small></td>${multi ? `<td>${esc(x.filial)}</td>` : ""}
       <td class="r"><b class="${Number(x.qty) - Number(x.reserved) <= 0 ? "red" : ""}">${fmt(Number(x.qty) - Number(x.reserved))}</b></td><td class="r">${fmt(x.min_qty)}</td>
       <td class="r">${fmt(x.sold_30)}</td><td class="r">${x.per_day}</td>
       <td class="po-pk">${Number(x.pack) > 1 ? `<span class="tag">${esc(x.pack_name || "qadoq")} · ${fmt(x.pack)}</span>` : `<span class="muted small">—</span>`}${mgrPack ? `<button type="button" class="po-pe" data-pe title="Qadoq hajmini o'zgartirish">✎</button>` : ""}</td>
-      <td class="r">${PO.packMode && Number(x.pack) > 1
-        ? `<div class="po-pq"><input type="number" min="0" step="1" data-pq value="${+(q / Number(x.pack)).toFixed(2)}" class="po-q"><small data-dn>${fmt(q)} dona</small></div>`
-        : `<input type="number" min="0" step="1" data-q value="${q}" class="po-q">`}</td>
+      <td class="r">${Number(x.pack) > 1 ? `<input type="number" min="0" step="any" data-pq value="${q ? +(q / Number(x.pack)).toFixed(2) : ""}" placeholder="0" class="po-q" title="${esc(x.pack_name || "qadoq")} soni (1 ${esc(x.pack_name || "qadoq")} = ${fmt(x.pack)} dona)">` : `<input class="po-q" disabled placeholder="—" title="Qadoq hajmi noma'lum — donada kiriting yoki ✎ bilan qadoqni belgilang">`}</td>
+      <td class="r"><input type="number" min="0" step="1" data-q value="${q}" class="po-q"></td>
       ${R ? `<td class="r">${fmt(x.cost)}</td><td class="r" data-s>${fmt(q * Number(x.cost || 0))}</td>` : ""}</tr>`; }).join("")}</table></div>`
     : `<div class="empty"><p>Bu filtr bo'yicha tovar yo'q</p><small>Filtrni o'zgartiring yoki «Faqat buyurtma kerak» belgisini olib tashlang</small></div>`;
   const t = $("#po-tbl table");
@@ -811,8 +811,9 @@ function poTable() {
       if (e.target.dataset.q !== undefined || e.target.dataset.pq !== undefined) {
         const x0 = PO.rows.find((r) => poKey(r) === k); const pk = Number(x0.pack) || 1;
         let v;
-        if (e.target.dataset.pq !== undefined) { const n = Math.max(0, Math.round(Number(e.target.value) || 0)); e.target.value = n; v = n * pk; tr.querySelector("[data-dn]").textContent = fmt(v) + " dona"; }
-        else { v = Math.max(0, Math.round(Number(e.target.value) || 0)); e.target.value = v; }
+        // ikkala maydon bog'langan: qadoq yozilsa dona, dona yozilsa qadoq o'zi hisoblanadi
+        if (e.target.dataset.pq !== undefined) { const n = Math.max(0, Number(e.target.value) || 0); v = Math.round(n * pk); tr.querySelector("[data-q]").value = v; e.target.value = n ? +(v / pk).toFixed(2) : ""; }
+        else { v = Math.max(0, Math.round(Number(e.target.value) || 0)); e.target.value = v; const pq = tr.querySelector("[data-pq]"); if (pq) pq.value = v ? +(v / pk).toFixed(2) : ""; }
         PO.qty.set(k, v);
         if (v > 0 && !PO.sel.has(k)) { PO.sel.add(k); tr.classList.add("on"); tr.querySelector("[data-ck]").checked = true; }
         const x = PO.rows.find((r) => poKey(r) === k); const s = tr.querySelector("[data-s]"); if (s) s.textContent = fmt(v * Number(x.cost || 0)); }
