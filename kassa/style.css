@@ -569,3 +569,26 @@ label{gap:7px}
 .po-pq{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
 .po-pq small{font-size:11px;color:var(--muted);white-space:nowrap}
 .rng-v{font-weight:600;color:var(--brand);margin-left:4px}
+/* O'quv rejimi */
+.train-bar{position:fixed;top:0;left:0;right:0;z-index:50;background:#F3953E;color:#fff;font-weight:600;font-size:13px;text-align:center;padding:6px 10px;letter-spacing:.02em}
+.train-bar button{margin-left:12px;border:1px solid #fff;background:transparent;color:#fff;border-radius:7px;padding:2px 10px;font-weight:600;cursor:pointer}
+body.training .view{height:calc(100vh - 30px);margin-top:30px}
+body.training .page{height:calc(100vh - 30px)}
+body.training .side{border-top:4px solid #F3953E}
+
+/* kamera skaner */
+.cam-btn{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.cam-btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.search .cam-btn{position:absolute;right:58px;padding:6px 10px;height:auto;border-radius:10px;background:var(--soft)}
+.search:has(.cam-btn) input{padding-right:110px}
+.kbd-s{pointer-events:none}
+@media (pointer:coarse){.search .cam-btn{right:10px}.search .kbd-s{display:none}.search:has(.cam-btn) input{padding-right:120px}}
+@media (pointer:fine){.search .cam-btn span{display:none}}
+.scan-ov{position:fixed;inset:0;z-index:9999;background:rgba(15,18,40,.92);display:flex;align-items:center;justify-content:center;padding:12px}
+.scan-box{position:relative;width:min(560px,100%);border-radius:16px;overflow:hidden;background:#000}
+.scan-box video{display:block;width:100%;max-height:70vh;object-fit:cover}
+.scan-line{position:absolute;left:12%;right:12%;top:45%;height:2px;background:#EA5252;box-shadow:0 0 12px #EA5252;animation:scanl 1.6s ease-in-out infinite alternate}
+@keyframes scanl{from{top:30%}to{top:62%}}
+.scan-bar{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 12px;background:#232848;color:#fff}
+.scan-last{font-weight:600;font-size:15px}.scan-last.bad{color:#F3953E}
+.scan-bar .btn{background:#fff;color:#232848;border-color:#fff;font-weight:600}

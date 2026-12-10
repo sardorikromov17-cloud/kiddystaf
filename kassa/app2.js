@@ -414,7 +414,8 @@ async function loadInv() {
   $("#inv-cancel")?.addEventListener("click", async () => { if (!(await K.uiConfirm("Sanalganlar saqlanmaydi.", { title: "Inventarizatsiyani bekor qilish", ok: "Bekor qilish", danger: true }))) return;
     const { error } = await sb.rpc("inv_cancel", { p_inv: open.id }); if (error) return toast(errText(error), true); loadInv(); });
   $("#inv-xls").onclick = () => exportTables("Inventarizatsiya " + open.id, $$("#inv-items table").map((el) => ({ el, name: "Sanash" })));
-  $("#inv-q").focus(); loadInvItems();
+  camButton("#inv-q", "Telefon kamerasi bilan sanash (har skaner +1)");
+  if (!matchMedia("(pointer:coarse)").matches) $("#inv-q").focus(); loadInvItems();
 }
 async function loadInvItems() {
   if (!INV) return;
@@ -435,6 +436,69 @@ $("#om-inv").addEventListener("click", async (e) => {
   if (error) return toast(errText(error), true); loadInvItems();
 });
 function beep() { try { const a = new AudioContext(); const o = a.createOscillator(); o.frequency.value = 880; o.connect(a.destination); o.start(); o.stop(a.currentTime + 0.07); } catch {} }
+
+// ---- kamera skaner (telefon/planshet) ----
+const ZXING_URL = "https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js";
+const CAM_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>`;
+function camButton(inputSel, title = "Kamera bilan skanerlash") {
+  const el = $(inputSel); if (!el || el.parentElement.querySelector(".cam-btn")) return;
+  const b = document.createElement("button"); b.type = "button"; b.className = "btn cam-btn"; b.title = title; b.innerHTML = CAM_SVG + "<span>Kamera</span>";
+  b.onclick = () => openScanner((code) => { el.value = code; el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); });
+  el.insertAdjacentElement("afterend", b);
+}
+async function openScanner(onCode) {
+  if (!navigator.mediaDevices?.getUserMedia) return toast("Bu qurilmada kamera ishlamaydi (HTTPS va brauzer ruxsati kerak)", true);
+  const ov = document.createElement("div"); ov.className = "scan-ov";
+  ov.innerHTML = `<div class="scan-box"><video playsinline muted></video><div class="scan-line"></div>
+    <div class="scan-bar"><span class="scan-last">Shtrix-kodni ramkaga to'g'rilang</span><button type="button" class="btn" data-x>Yopish</button></div></div>`;
+  document.body.appendChild(ov);
+  const video = ov.querySelector("video"), last = ov.querySelector(".scan-last");
+  let stream, stop = false, zr, raf;
+  const seen = new Map();
+  const hit = (code) => {
+    code = String(code || "").trim(); if (!code) return;
+    const now = Date.now(); if (now - (seen.get(code) || 0) < 1800) return; seen.set(code, now);
+    const pid = S.byBarcode?.get(code), p = pid && S.products.get(pid);
+    last.textContent = p ? "✓ " + p.name : "? " + code + " — topilmadi";
+    last.classList.toggle("bad", !p);
+    try { navigator.vibrate?.(p ? 60 : [40, 60, 40]); } catch {}
+    if (p) beep();
+    onCode(code);
+  };
+  const close = () => { stop = true; cancelAnimationFrame(raf); try { zr?.reset(); } catch {} stream?.getTracks().forEach((t) => t.stop()); ov.remove(); document.removeEventListener("keydown", esc_); };
+  const esc_ = (e) => { if (e.key === "Escape") close(); };
+  document.addEventListener("keydown", esc_);
+  ov.querySelector("[data-x]").onclick = close;
+  try {
+    const formats = ["ean_13", "ean_8", "code_128", "code_39", "upc_a", "upc_e", "itf", "qr_code"];
+    let det = null;
+    if ("BarcodeDetector" in window) { try { const sup = await BarcodeDetector.getSupportedFormats(); det = new BarcodeDetector({ formats: formats.filter((f) => sup.includes(f)) }); } catch { det = null; } }
+    if (det) {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment", width: { ideal: 1280 } }, audio: false });
+      video.srcObject = stream; await video.play();
+      let busy = false;
+      const tick = async () => {
+        if (stop) return;
+        if (!busy && video.readyState >= 2) { busy = true; try { const r = await det.detect(video); if (r[0]) hit(r[0].rawValue); } catch {} busy = false; }
+        raf = requestAnimationFrame(tick);
+      };
+      tick();
+    } else {
+      last.textContent = "Skaner yuklanmoqda…";
+      await loadScript(ZXING_URL);
+      if (stop) return;
+      zr = new window.ZXing.BrowserMultiFormatReader();
+      last.textContent = "Shtrix-kodni ramkaga to'g'rilang";
+      await zr.decodeFromConstraints({ video: { facingMode: "environment" } }, video, (res) => { if (res) hit(res.getText()); });
+      stream = video.srcObject;
+    }
+  } catch (e) {
+    close();
+    toast(/Permission|NotAllowed/i.test(e?.name + e?.message) ? "Kameraga ruxsat berilmadi — brauzer sozlamasidan ruxsat bering" : "Kamera xatosi: " + (e?.message || e), true);
+  }
+}
+K.openScanner = openScanner;
+setTimeout(() => camButton("#q"), 0);
 
 // ---- ko'chirish ----
 let TR_ITEMS = [];
@@ -619,6 +683,7 @@ async function receiptHtml(t, c, id, pts, opt = {}) {
     <div class="r-c">${esc(S.filial?.name || "")}${S.filial?.phone ? " · " + esc(S.filial.phone) : ""}</div>
     ${T.header ? `<div class="r-c r-pre">${esc(T.header)}</div>` : ""}
     ${opt.copy ? `<div class="r-c r-big">NUSXA</div>` : ""}
+    ${S.training ? `<div class="r-c r-big">O'QUV — HAQIQIY CHEK EMAS</div>` : ""}
     <div class="r-c">Chek ${id ? "#" + id : "(offlayn)"} · ${date.toLocaleString("ru-RU")}</div>
     <div class="r-c">Kassir: ${esc(opt.cashier || S.me?.full_name || "")}</div>
     <div class="r-hr"></div>

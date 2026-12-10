@@ -4,6 +4,27 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY, DEFAULT_REGISTER } from "./config.js";
 
 // Kassa sessiyasi xodimlar dasturi (kiddystaf) sessiyasidan alohida saqlanadi
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { storageKey: "kp-kassa-auth" } });
+// ================= O'QUV REJIMI =================
+// Yangi kassir mashq qiladi: sotuv va boshqa yozuvlar bazaga TUSHMAYDI, qoldiq kamaymaydi, chekda «O'QUV» belgisi.
+const TRAINING = (() => { try { return sessionStorage.getItem("kp_train") === "1"; } catch { return false; } })();
+const TRAIN_READ = new Set(["admin_report", "abc_report", "audit_list", "customer_card", "dead_stock", "debtors_list", "low_stock", "low_stock_wh",
+  "promo_check", "ratings_report", "receipt_lookup", "returns_list", "sales_list", "shift_history", "kp_staff_list"]);
+if (TRAINING) {
+  const realRpc = sb.rpc.bind(sb); let n = 0;
+  sb.rpc = (fn, args, opts) => {
+    if (TRAIN_READ.has(fn)) return realRpc(fn, args, opts);
+    const ok = (data) => Promise.resolve({ data, error: null });
+    if (fn === "sell") return ok({ id: -(++n), points_added: 0, rate_token: null });
+    if (fn === "shift_summary") return ok({ receipts: n, total: 0, returns: 0, returns_count: 0, debt_paid: 0, avans: 0, naqd: 0, karta: 0, by_type: [], usd_uzs: 0, usd_given: 0,
+      usd_change_uzs: 0, ball: 0, nasiya: 0, expenses: 0, incomes: 0, incomes_naqd: 0, opening_cash: 0, cash_out_uzs: 0, cash_out_usd: 0, usd_rate: S.shift?.usd_rate, expected_uzs: 0, expected_usd: 0 });
+    if (fn === "set_usd_rate") return ok(null);
+    if (fn === "close_shift") return ok({ diff_uzs: 0, diff_usd: 0 });
+    return Promise.resolve({ data: null, error: { message: "O'quv rejimida bu amal bazaga yozilmaydi. Mashq tugagach o'quv rejimidan chiqing." } });
+  };
+  const realFrom = sb.from.bind(sb);
+  sb.from = (t) => { const q = realFrom(t); const deny = () => Promise.resolve({ data: null, error: { message: "O'quv rejimida o'zgartirib bo'lmaydi" } });
+    q.insert = q.update = q.upsert = q.delete = () => ({ eq: deny, select: deny, then: (r) => deny().then(r) }); return q; };
+}
 const LOGIN_DOMAIN = "kassa.kiddytoys.local";
 const MAX_TABS = 20;
 const $ = (s, el = document) => el.querySelector(s);
@@ -162,8 +183,9 @@ async function afterLogin() {
   S.filial = fil; S.staff = staff || [];
   (st || []).forEach((r) => (S.settings[r.key] = r.value));
 
-  if (can("omborchi")) { startApp(); goPage("kirim"); return; }
+  if (can("omborchi") && !TRAINING) { startApp(); goPage("kirim"); return; }
   const { data: sh } = await sb.from("shifts").select("*").eq("cashier_id", me.user_id).is("closed_at", null).maybeSingle();
+  if (TRAINING) { S.shift = { id: -1, training: true, filial_id: fil.id, register_no: register(), cashier_id: me.user_id, opened_at: new Date().toISOString(), opening_cash: 0, usd_rate: sh?.usd_rate ?? null }; startApp(); return; }
   if (sh) { S.shift = sh; startApp(); return; }
   $("#open-who").textContent = `${me.full_name} · ${fil.name}`;
   $("#open-form").register.value = register();
@@ -181,6 +203,15 @@ $("#setup-form").addEventListener("submit", async (e) => {
     showLogin(r.detached ? "Kassa akkaunti yaratildi. Endi o'z login yoki PIN'ingiz bilan kiring." : "Yaratildi");
   } catch (err) { $("#setup-err").textContent = errText(err); }
 });
+S.training = TRAINING;
+if (TRAINING) { document.body.classList.add("training"); document.body.insertAdjacentHTML("afterbegin", `<div class="train-bar">O'QUV REJIMI — sotuvlar bazaga yozilmaydi, qoldiq o'zgarmaydi <button type="button" id="train-exit">Chiqish</button></div>`); }
+$("#nav-train").onclick = async () => {
+  if (TRAINING) { sessionStorage.removeItem("kp_train"); return location.reload(); }
+  const ok = await uiConfirm("", { title: "O'quv rejimi", ok: "O'quv rejimini yoqish",
+    html: `Mashq uchun: tovar qo'shish, chegirma, to'lov va chek chop etish odatdagidek ishlaydi, lekin <b>hech narsa bazaga yozilmaydi</b>, qoldiq kamaymaydi, chekda «O'QUV» yoziladi.<br><span class="muted small">Haqiqiy smenangiz va savatlaringiz saqlanib qoladi. Chiqish — yuqoridagi to'q sariq qatordagi «Chiqish».</span>` });
+  if (!ok) return; sessionStorage.setItem("kp_train", "1"); location.reload();
+};
+document.addEventListener("click", (e) => { if (e.target.id === "train-exit") { sessionStorage.removeItem("kp_train"); location.reload(); } });
 $("#nav-pin").onclick = async () => {
   const ok = await modal({ title: "PIN-kodni o'zgartirish", ok: "Saqlash",
     body: `<div class="frow2"><label>Yangi PIN (4–6 raqam)<input name="p1" type="password" inputmode="numeric" autocomplete="off" autofocus></label>
@@ -407,7 +438,7 @@ qEl.addEventListener("keydown", (e) => {
 });
 
 // ---------------- cheklar (yorliqlar) ----------------
-const tabsKey = () => `kp_tabs_${S.me.user_id}`;
+const tabsKey = () => `kp_tabs_${S.me.user_id}${TRAINING ? "_train" : ""}`;
 function newTab() { return { uuid: uuid(), items: [], customer: null, seller_id: "", discount: 0 }; }
 function loadTabs() {
   try { const t = JSON.parse(localStorage.getItem(tabsKey())); S.tabs = t?.tabs?.length ? t.tabs : [newTab()]; S.active = Math.min(t?.active ?? 0, S.tabs.length - 1); }
@@ -742,16 +773,16 @@ pf.addEventListener("submit", async (e) => {
 
 function finishSale(t, c, id, pts, token) {
   dlg.close();
-  for (const it of t.items) { const p = S.products.get(it.product_id); if (p) p.qty -= it.qty; }
+  if (!TRAINING) for (const it of t.items) { const p = S.products.get(it.product_id); if (p) p.qty -= it.qty; }
   if ($("#pay-print").checked) printReceipt(t, c, id, pts, { token });
   closeTab(); renderGrid(qEl.value); qEl.focus();
-  toast(c.change ? `Sotildi. Qaytim: ${fmt(c.change)} so'm` : "Sotildi");
+  toast((TRAINING ? "O'quv: " : "") + (c.change ? `Sotildi. Qaytim: ${fmt(c.change)} so'm` : "Sotildi") + (TRAINING ? " (bazaga yozilmadi)" : ""));
 }
 
 // offline navbat
 const QK = "kp_queue";
 const queue = () => JSON.parse(localStorage.getItem(QK) || "[]");
-function enqueue(p) { const q = queue(); q.push(p); localStorage.setItem(QK, JSON.stringify(q)); renderPills(); }
+function enqueue(p) { if (TRAINING) return; const q = queue(); q.push(p); localStorage.setItem(QK, JSON.stringify(q)); renderPills(); }
 async function flushQueue() {
   const q = queue(); if (!q.length || !navigator.onLine) return;
   const rest = [];
@@ -896,6 +927,7 @@ $("#out-form").addEventListener("submit", async (e) => {
 $("#close-form").addEventListener("submit", async (e) => {
   e.preventDefault(); const f = e.target;
   if (queue().length) return toast("Avval navbatdagi cheklar yuborilsin (internetni tekshiring)", true);
+  if (TRAINING) { await uiAlert("O'quv rejimi", "<p class='mdl-text'>O'quv smenasi yopildi. Endi haqiqiy kassaga qaytasiz.</p>"); sessionStorage.removeItem("kp_train"); return location.reload(); }
   if (S.tabs.some((t) => t.items.length) && !(await uiConfirm("Ochiq cheklarda tovarlar bor. Baribir smenani yopasizmi?", { title: "Smenani yopish", ok: "Smenani yopish", danger: true }))) return;
   const { data, error } = await sb.rpc("close_shift", { p_shift: S.shift.id, p_counted_uzs: Number(f.uzs.value), p_counted_usd: Number(f.usd.value), p_note: f.note.value });
   if (error) return toast(errText(error), true);
@@ -1426,8 +1458,37 @@ async function loadSettings() {
   f.nasiya_kassir.checked = b(st.nasiya_kassir ?? true); f.return_kassir.checked = b(st.return_kassir ?? true);
   f.debt_limit.value = Number(st.debt_limit ?? 0); f.return_days.value = Number(st.return_days ?? 14);
   f.dl_kassir.value = dl.kassir ?? 5; f.dl_mudir.value = dl.mudir ?? 15; f.dl_rahbar.value = dl.rahbar ?? 100;
+  loadBackups();
   f.markup_percent.value = Number(st.markup_percent ?? 40); f.price_rounding.value = Number(st.price_rounding ?? 1000); f.points_per_1000.value = Number(st.points_per_1000 ?? 1);
 }
+async function loadBackups() {
+  const card = $("#bk-card"); if (!card) return;
+  card.hidden = S.me?.role !== "rahbar"; if (card.hidden) return;
+  const box = $("#bk-list"); box.textContent = "Yuklanmoqda…";
+  const { data, error } = await sb.storage.from("kassa-backups").list("daily", { limit: 40, sortBy: { column: "name", order: "desc" } });
+  if (error) { box.textContent = errText(error); return; }
+  const files = (data || []).filter((f) => f.name.endsWith(".gz"));
+  $("#bk-last").textContent = files[0] ? "Oxirgisi: " + files[0].name.replace(/^kiddy-kassa-|\.json\.gz$/g, "") : "";
+  box.innerHTML = files.length ? files.map((f) => `<div class="row gap bk-row"><span>${f.name}</span><span class="muted">${Math.round((f.metadata?.size || 0) / 1024)} KB</span><button type="button" class="btn sm" data-bk="${f.name}">Yuklab olish</button></div>`).join("") : "<p class='muted'>Hali zaxira yo'q</p>";
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-bk]"); if (!b) return;
+  const { data, error } = await sb.storage.from("kassa-backups").createSignedUrl("daily/" + b.dataset.bk, 120, { download: true });
+  if (error) return toast(errText(error), true);
+  location.href = data.signedUrl;
+});
+$("#bk-now")?.addEventListener("click", async (e) => {
+  const btn = e.target; btn.disabled = true; btn.textContent = "Olinmoqda…";
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    const r = await fetch(SUPABASE_URL + "/functions/v1/kassa-backup", { method: "POST", headers: { Authorization: "Bearer " + session?.access_token, apikey: SUPABASE_ANON_KEY, "Content-Type": "application/json" }, body: "{}" });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || j.error) throw new Error(j.error || "HTTP " + r.status);
+    toast("Zaxira olindi: " + (j.tables || "") + " jadval, Telegramga yuborildi");
+    loadBackups();
+  } catch (err) { toast("Zaxira xatosi: " + err.message, true); }
+  btn.disabled = false; btn.textContent = "Hozir zaxira olish";
+});
 $("#st-form").addEventListener("submit", async (e) => {
   e.preventDefault(); const f = e.target;
   const vals = {

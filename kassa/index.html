@@ -10,7 +10,7 @@
 <title>Kiddy POS — Kassa</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=2612101242">
+<link rel="stylesheet" href="style.css?v=202612102214">
 </head>
 <body>
 
@@ -91,6 +91,7 @@
     <button data-page="admin" class="nav" title="Admin panel" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span>Admin</span></button>
     <div class="grow"></div>
     <div class="side-user"><div class="ava" id="side-ava">?</div><div class="su-t"><b id="side-name"></b><span id="side-role"></span></div></div>
+    <button class="nav" id="nav-train" title="O'quv rejimi — mashq uchun, bazaga yozilmaydi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5"/><path d="M22 9v6"/></svg><span>O'quv</span></button>
     <button class="nav" id="nav-pin" title="O'z PIN-kodingizni o'rnatish"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="14" r="4"/><path d="m11 11 8-8M16 6l3 3M14 8l2 2"/></svg><span>PIN</span></button>
     <button class="nav" data-act="logout" title="Chiqish (boshqa kassir kirishi uchun)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 16l-4-4 4-4M6 12h10"/></svg><span>Chiqish</span></button>
   </nav>
@@ -347,6 +348,12 @@
           <label>Har 1000 so'mga ball<input type="number" min="0" step="0.1" name="points_per_1000"></label></div>
           <button class="btn primary">Saqlash</button>
         </form>
+        <div id="bk-card" class="card st" hidden>
+          <h2>Zaxira nusxalar</h2>
+          <p class="muted small">Har kuni 23:40 da avtomatik olinadi, 30 kun saqlanadi va Telegramga yuboriladi.</p>
+          <div class="row gap"><button type="button" id="bk-now" class="btn primary">Hozir zaxira olish</button><span id="bk-last" class="muted small"></span></div>
+          <div id="bk-list" class="small"></div>
+        </div>
       </section>
 
       <section id="ad-jurnal" class="ad" hidden><div class="card" id="au-list"></div></section>
@@ -481,7 +488,7 @@
 <div id="print-area"></div>
 <div id="label-area"></div>
 
-<script type="module" src="app.js?v=2612101242"></script>
-<script type="module" src="app2.js?v=2612101242"></script>
+<script type="module" src="app.js?v=202612102214"></script>
+<script type="module" src="app2.js?v=202612102214"></script>
 </body>
 </html>
