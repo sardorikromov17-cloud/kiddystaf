@@ -191,6 +191,23 @@ nav button.fab svg{width:24px;height:24px}
  .bn.ad{grid-template-columns:repeat(6,1fr)}.bn.ad>.bx{grid-column:span 2}.bn.ad>.bx.h3{grid-column:span 3}.bn.ad>.bx.s2{grid-column:span 2}
  main>.bn{grid-column:1/-1}
 }
+/* v12: bento komponentlar (hamma sahifalar) */
+input,select,textarea{background:#F1F4EF!important;border:0!important;border-radius:14px!important;padding:13px 14px!important;font-size:15px!important}
+input:focus,select:focus,textarea:focus{box-shadow:0 0 0 3px #2d6a3e33!important;outline:0}
+button{border-radius:14px!important;padding:12px 16px;font-weight:700}
+.bl{background:#2F5FD0!important}.bl:hover{background:#264FB0!important}
+.chip{border-radius:20px!important;padding:3px 10px!important;font-weight:600}
+.li{border-color:#EEF1EC!important}
+.sheet{background:#E9EEE6!important;border-radius:28px 28px 0 0!important}
+.sheet .grid .tile{background:#fff!important}
+.gtb th{background:#173D22!important}
+.st{gap:10px!important}
+.st div{padding:14px 16px!important}
+.st div b{font-size:30px!important}
+.c>input:first-of-type{margin-top:6px}
+.bn.t3{grid-template-columns:1fr 1fr 1fr}.bn.t3 .bx{min-height:84px;padding:12px 14px}.bn.t3 .bx strong{font-size:26px}
+.bx.sm2 strong{font-size:21px}.bx.gr strong{color:#1E8A4A}.bx.rdn strong{color:#C0392B}
+@media(min-width:900px){.bn.t3{grid-template-columns:repeat(3,1fr)}}
 </style></head><body>
 <header><div class=lg><img src=logo-k.png alt=K></div><div><b>Kiddy Ishxona</b><small id=who>Boshqaruv tizimi</small></div><button id="out" style="display:none" onclick="db.auth.signOut().then(()=>location.reload())">Chiqish</button></header>
 <div id="dm"></div><div id=ph></div><main id="v"></main><div id="md"></div><div id="sh" onclick="A.menu()"></div><div id="slipv"></div><nav id="n"></nav><aside id=sn></aside>
@@ -753,4 +770,17 @@ return `<div class=bn><div class="bx dk s2"><small>Bugungi smena · ${st}</small
 <div class=bx onclick="nv('leave')"><small>Ruxsat</small><strong style="font-size:19px">So'rash</strong><span class=sm>ta'til, dam olish ›</span></div>
 <div class="bx s2" onclick="nv('ann')">${unread?`<span class=badge>${unread}</span>`:''}<small>E'lonlar</small><strong style="font-size:17px;line-height:1.25">${unread?unread+' ta yangi e\'lon':'Yangi e\'lon yo\'q'}</strong></div>
 <div class="bx s2 rd2" onclick="A.sos()"><small>Shoshilinch</small><strong style="font-size:18px">🚨 SOS — yordam kerak</strong><span class=sm>Adminga joylashuvingiz bilan xabar ketadi</span></div></div>`};
+
+/* ===== v12: bento umumiy sahifalar ===== */
+const BX=(lab,val,sub,cls,go)=>`<div class="bx ${cls||''}" ${go?`onclick="nv('${go}')"`:''}><small>${lab}</small><strong>${val}</strong>${sub?`<span class=sm>${sub}</span>`:''}</div>`;
+{const _t=V.tasks;V.tasks=async()=>{const[h,r]=await Promise.all([_t(),db.from('tasks').select('status').eq('user_id',me.id)]);const n=s=>r.data.filter(x=>x.status==s).length;
+return `<div class="bn t3">${BX('Yangi',n('new'),'','or')}${BX('Jarayonda',n('accepted'),'','')}${BX('Bajarildi',n('done'),'','dk')}</div>`+h}}
+{const _f=V.fin;V.fin=async()=>{const[h,r]=await Promise.all([_f(),db.from('transactions').select('amount').eq('user_id',me.id)]);const k=r.data.filter(x=>+x.amount>0).reduce((s,x)=>s+ +x.amount,0),c=r.data.filter(x=>+x.amount<0).reduce((s,x)=>s+ +x.amount,0);
+const i=h.indexOf('</div></div>')+12;return h.slice(0,i)+`<div class=bn>${BX('Kirim',num(k),"so'm",'gr sm2')}${BX('Chiqim',num(Math.abs(c)),"so'm",'rdn sm2')}</div>`+h.slice(i)}}
+{const _s=V.staff;V.staff=async()=>{const[h,r]=await Promise.all([_s(),db.from('profiles').select('role,active,branch_id')]);const a=r.data.filter(x=>x.active!==false),n=k=>a.filter(x=>x.role==k).length;
+return `<div class="bn t3">${BX('Xodim',a.length,'faol','dk')}${BX('Haydovchi',n('driver'),'','')}${BX('Menejer',n('manager')+n('admin'),'admin va menejer','or')}</div>`+h}}
+{const _l=V.lv;V.lv=async()=>{const[h,a,b,c]=await Promise.all([_l(),db.from('leaves').select('id',{count:'exact',head:true}).eq('status','pending'),db.from('advance_requests').select('id',{count:'exact',head:true}).eq('status','pending'),db.from('expenses').select('id',{count:'exact',head:true}).eq('status','pending')]);
+return `<div class="bn t3">${BX('Ruxsat',a.count||0,'','or')}${BX('Avans',b.count||0,'','')}${BX('Xarajat',c.count||0,'','dk')}</div>`+h}}
+{const _a=V.atasks;V.atasks=async()=>{const[h,r]=await Promise.all([_a(),db.from('tasks').select('status')]);const n=s=>r.data.filter(x=>x.status==s).length;
+return `<div class="bn t3">${BX('Yangi',n('new'),'','or')}${BX('Jarayonda',n('accepted'),'','')}${BX('Bajarildi',n('done'),'','dk')}</div>`+h}}
 </script></body></html>
