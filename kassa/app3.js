@@ -1,0 +1,251 @@
+// Kiddy POS — 3-qism: zal savati, xodimlar musobaqasi, boshqa filialda qoldiq va band, sovg'a sertifikatlari.
+const K = window.KP;
+const { S, sb, $, $$, esc, fmt, toast, errText, can } = K;
+K.pageHooks = K.pageHooks || {};
+K.adminHooks = K.adminHooks || {};
+const filName = (id) => (K.getFilials?.() || []).find((f) => f.id === id)?.name || `Filial ${id}`;
+
+// ================= BOSHQA FILIALDA QOLDIQ VA BAND =================
+S.elsewhere = {};
+async function loadElsewhere() {
+  if (S.training) return;
+  const { data, error } = await sb.rpc("stock_elsewhere");
+  if (!error && data) { S.elsewhere = data; K.renderGrid0?.(); }
+}
+const elseList = (pid) => (S.elsewhere?.[pid] || []).filter(([, q]) => Number(q) > 0);
+K.elseChip = (p) => {
+  const l = elseList(p.id); if (!l.length) return "";
+  const n = l.reduce((a, [, q]) => a + Number(q), 0);
+  return `<button type="button" class="else-chip" data-else="${p.id}" title="Boshqa filialda ${fmt(n)} dona bor — band qilish">⇄ ${l.map(([f, q]) => `${esc(shortFil(f))}: ${fmt(q)}`).join(" · ")}</button>`;
+};
+const shortFil = (id) => { const n = filName(id); return n.replace(/^(DO'KON|KIDDY)\s+/i, "").split(/\s+/)[0].slice(0, 9); };
+K.elseHint = (pid) => { const l = elseList(pid); return l.length ? `Bu filialda yetarli emas. ${l.map(([f, q]) => `${filName(f)}: ${fmt(q)} dona`).join(", ")} — ⇄ belgisini bosib band qilish mumkin` : ""; };
+K.openElsewhere = async (pid) => {
+  const p = S.products.get(pid); if (!p) return;
+  await K.ensureFilials();
+  const l = elseList(pid);
+  if (!l.length) return toast("Boshqa filiallarda ham yo'q", true);
+  let cust = K.cur()?.customer || null;
+  if (!cust) { cust = await K.pickCustomer("", "Kim uchun band qilinadi?"); if (!cust) return; }
+  const res = await K.modal({ title: "Boshqa filialda band qilish", ok: "Band qilish",
+    body: `<p><b>${esc(p.name)}</b><br><span class="small">Mijoz: <b>${esc(cust.full_name || cust.phone)}</b> ${esc(cust.phone || "")}</span></p>
+      <div class="else-list">${l.map(([f, q], i) => `<label class="else-opt"><input type="radio" name="fil" value="${f}" ${i ? "" : "checked"}><span>${esc(filName(f))}</span><b>${fmt(q)} dona bo'sh</b></label>`).join("")}</div>
+      <div class="frow2"><label>Soni<input name="qty" type="number" min="1" value="1" inputmode="numeric"></label>
+        <label>Necha soatga<select name="hours"><option value="24" selected>24 soat</option><option value="48">48 soat</option><option value="4">4 soat</option></select></label></div>
+      <label>Izoh<input name="note" placeholder="masalan: ertaga ertalab olib ketadi"></label>
+      <p class="muted small">Tovar o'sha filialda mijoz uchun ajratib qo'yiladi va rahbarga Telegramda xabar boradi. Belgilangan vaqtda olib ketilmasa, band avtomatik bekor bo'ladi.</p>`,
+    onOk: (f) => {
+      const fid = Number(f.fil.value || f.querySelector("[name=fil]:checked")?.value); const qty = Number(f.qty.value);
+      const free = Number(l.find(([x]) => x === fid)?.[1] || 0);
+      if (!(qty > 0)) throw new Error("Sonini kiriting");
+      if (qty > free) throw new Error(`U filialda faqat ${fmt(free)} dona bo'sh`);
+      return { filial_id: fid, qty, hours: Number(f.hours.value), note: f.note.value.trim() };
+    } });
+  if (!res) return;
+  const { data, error } = await sb.rpc("reservation_remote", { p: { filial_id: res.filial_id, customer_id: cust.id, hours: res.hours, note: res.note,
+    items: [{ product_id: pid, qty: res.qty }] } });
+  if (error) return toast(errText(error), true);
+  toast(`Band qilindi: ${filName(res.filial_id)}, bron #${data.id}. ${res.hours} soat ichida olib ketish kerak`);
+  loadElsewhere();
+};
+
+// ================= ZAL SAVATI =================
+const ZAL = { items: [], customer: null };
+const zalKey = () => "kp_zal_" + (S.me?.user_id || "");
+const zalSave = () => { try { localStorage.setItem(zalKey(), JSON.stringify(ZAL)); } catch { /* yo'q */ } };
+let zalInit = false;
+function renderZal() {
+  const tot = ZAL.items.reduce((a, i) => a + (S.products.get(i.product_id)?.price || 0) * i.qty, 0);
+  $("#zal-items").innerHTML = ZAL.items.length ? ZAL.items.map((i, k) => { const p = S.products.get(i.product_id) || { name: "?" };
+    return `<div class="zal-it"><div class="nm">${esc(p.name)}<small>${p.price != null ? fmt(p.price) + " so'm" : "narx yo'q"}${p.shelf ? " · javon " + esc(p.shelf) : ""}${p.qty < i.qty ? ` · <span style="color:var(--red)">qoldiq ${fmt(p.qty)}</span>` : ""}</small></div>
+      <div class="zal-q"><button type="button" class="btn" data-zm="${k}">−</button><b>${fmt(i.qty)}</b><button type="button" class="btn" data-zp="${k}">+</button></div></div>`; }).join("")
+    : `<div class="empty"><p>Savat bo'sh</p><small>Tovarni qidiring yoki kamera bilan skanerlang</small></div>`;
+  $("#zal-total").textContent = fmt(tot) + " so'm";
+  $("#zal-custbox").innerHTML = ZAL.customer ? `Mijoz: <b>${esc(ZAL.customer.full_name || ZAL.customer.phone)}</b> <button type="button" class="btn link small" id="zal-cx">olib tashlash</button>` : "";
+  $("#zal-qr").disabled = !ZAL.items.length;
+}
+K.pageHooks.zal = () => {
+  if (!zalInit) {
+    zalInit = true;
+    try { Object.assign(ZAL, JSON.parse(localStorage.getItem(zalKey()) || "{}")); } catch { /* yo'q */ }
+    K.productPicker("#zal-q", "#zal-sugg", (p) => {
+      if (p.price == null) return toast(`"${p.name}" uchun narx qo'yilmagan`, true);
+      const x = ZAL.items.find((i) => i.product_id === p.id); if (x) x.qty++; else ZAL.items.unshift({ product_id: p.id, qty: 1 });
+      zalSave(); renderZal();
+    });
+    K.camButton("#zal-q", "Kamera bilan tovar qo'shish");
+  }
+  $("#zal-who").textContent = `${S.me?.full_name || ""} · ${S.filial?.name || ""}`;
+  renderZal(); loadZalList();
+};
+$("#zal-items").addEventListener("click", (e) => {
+  const m = e.target.closest("[data-zm]"), pl = e.target.closest("[data-zp]");
+  if (pl) ZAL.items[pl.dataset.zp].qty++;
+  if (m) { const k = Number(m.dataset.zm); if (--ZAL.items[k].qty <= 0) ZAL.items.splice(k, 1); }
+  if (m || pl) { zalSave(); renderZal(); }
+});
+$("#zal-custbox").addEventListener("click", (e) => { if (e.target.id === "zal-cx") { ZAL.customer = null; zalSave(); renderZal(); } });
+$("#zal-cust").onclick = async () => { const c = await K.pickCustomer($("#zal-phone").value.trim()); if (c) { ZAL.customer = { id: c.id, full_name: c.full_name, phone: c.phone }; $("#zal-phone").value = ""; zalSave(); renderZal(); } };
+$("#zal-clear").onclick = async () => { if (ZAL.items.length && !(await K.uiConfirm("Savatdagi tovarlar o'chiriladi.", { title: "Savatni tozalash", ok: "Tozalash", danger: true }))) return; ZAL.items = []; ZAL.customer = null; zalSave(); renderZal(); };
+$("#zal-qr").onclick = async () => {
+  if (!ZAL.items.length) return;
+  if (S.training) return toast("O'quv rejimida zal savati saqlanmaydi", true);
+  const { data, error } = await sb.rpc("floor_cart_save", { p: { items: ZAL.items, customer_id: ZAL.customer?.id ?? null } });
+  if (error) return toast(errText(error), true);
+  const img = await K.qrData(data.code, 8);
+  ZAL.items = []; ZAL.customer = null; zalSave(); renderZal(); loadZalList();
+  await K.uiAlert("Kassaga ko'rsating", `<div class="zal-qrbox"><img src="${img}" alt="QR ${esc(data.code)}"><div class="zal-code">${esc(data.code)}</div>
+    <p>${data.count} xil tovar · <b>${fmt(data.total)} so'm</b></p><p class="muted small">Kassir QR-kodni skanerlaydi yoki kodni qidiruvga yozadi — chek siz bilan (maslahatchi) ochiladi. Kod bugun amal qiladi.</p></div>`);
+};
+async function loadZalList() {
+  const since = new Date(Date.now() - 864e5).toISOString();
+  const { data } = await sb.from("floor_carts").select("id,code,total,status,created_at,items").eq("seller_id", S.me.user_id).gte("created_at", since).order("created_at", { ascending: false }).limit(30);
+  const ST = { open: ["Kutilmoqda", "orange"], taken: ["Kassada olindi", "green"], cancelled: ["Bekor", ""] };
+  $("#zal-list").innerHTML = (data || []).length ? data.map((c) => `<div class="zal-row"><b>${esc(c.code)}</b><span>${(c.items || []).length} xil · ${fmt(c.total)}</span>
+      <span class="badge ${ST[c.status][1]}">${ST[c.status][0]}</span>${c.status === "open" ? `<button type="button" class="btn link small" data-zqr="${esc(c.code)}">QR</button><button type="button" class="btn link small" data-zcx="${c.id}">bekor</button>` : ""}</div>`).join("")
+    : `<p class="muted">Bugun savat yaratilmagan</p>`;
+}
+$("#zal-list").addEventListener("click", async (e) => {
+  const q = e.target.closest("[data-zqr]");
+  if (q) { const img = await K.qrData(q.dataset.zqr, 8); return K.uiAlert("Kassaga ko'rsating", `<div class="zal-qrbox"><img src="${img}" alt=""><div class="zal-code">${esc(q.dataset.zqr)}</div></div>`); }
+  const c = e.target.closest("[data-zcx]"); if (!c) return;
+  const { error } = await sb.rpc("floor_cart_cancel", { p_id: Number(c.dataset.zcx) }); if (error) return toast(errText(error), true); loadZalList();
+});
+// kassir: ZS12345 kodi skanerlanganda yangi chek ochiladi
+K.takeCart = async (code) => {
+  if (S.training) return toast("O'quv rejimida zal savati olinmaydi", true);
+  if (S.tabs.length >= K.MAX_TABS) return toast("Ochiq cheklar ko'p — birini yoping", true);
+  const { data, error } = await sb.rpc("floor_cart_take", { p_code: code.toUpperCase() });
+  if (error) return toast(errText(error), true);
+  const t = K.newTab();
+  t.items = (data.items || []).filter((i) => S.products.has(Number(i.product_id))).map((i) => ({ product_id: Number(i.product_id), qty: Number(i.qty) }));
+  t.seller_id = data.seller_id || ""; if (data.customer) t.customer = data.customer;
+  const cur0 = K.cur();
+  if (cur0 && !cur0.items.length && !cur0.customer) S.tabs[S.active] = t; else S.tabs.push(t);
+  K.goPage("kassa"); K.switchTab(S.tabs.indexOf(t));
+  const sel = $("#seller"); if (sel && data.seller_id) { if (![...sel.options].some((o) => o.value === data.seller_id)) sel.insertAdjacentHTML("beforeend", `<option value="${esc(data.seller_id)}">${esc(data.seller || "")}</option>`); sel.value = data.seller_id; }
+  K.renderCart(); K.renderTabs();
+  toast(`Zal savati ${data.code}: ${t.items.length} xil tovar${data.seller ? ", maslahatchi " + data.seller : ""}`);
+};
+
+// ================= XODIMLAR MUSOBAQASI =================
+const BADGE = { yulduz: ["🏆", "Oy yulduzi", "eng ko'p savdo"], chek: ["🧾", "Chek ustasi", "eng ko'p chek"], katta: ["💎", "Katta chek", "eng katta bitta xarid"], baho: ["⭐", "Mijozlar sevimlisi", "eng yuqori baho (kamida 3 ta)"] };
+const ROLE_N = { rahbar: "Rahbar", mudir: "Mudir", kassir: "Kassir", sotuvchi: "Maslahatchi" };
+function monthRange(m) { const [y, mo] = m.split("-").map(Number); const last = new Date(y, mo, 0).getDate();
+  return { from: `${m}-01`, to: `${m}-${String(last).padStart(2, "0")}`, days: last, y, mo }; }
+K.pageHooks.reyting = async () => {
+  const f = $("#rt-f"); if (!f.month.value) f.month.value = K.todayStr().slice(0, 7);
+  await K.ensureFilials(); $("#rt-goal").hidden = !can("rahbar");
+  loadContest();
+};
+$("#rt-f").addEventListener("submit", (e) => { e.preventDefault(); loadContest(); });
+async function loadContest() {
+  const f = $("#rt-f"), out = $("#rt-out"); const r = monthRange(f.month.value || K.todayStr().slice(0, 7));
+  out.innerHTML = `<p class="muted">Yuklanmoqda…</p>`;
+  const { data, error } = await sb.rpc("staff_contest", { p_from: r.from, p_to: r.to, p_filial: f.filial?.value ? Number(f.filial.value) : null });
+  if (error) return (out.innerHTML = `<p class="err">${esc(errText(error))}</p>`);
+  const now = new Date(); const isCur = now.getFullYear() === r.y && now.getMonth() + 1 === r.mo;
+  const dayN = isCur ? now.getDate() : r.days; const left = r.days - dayN;
+  const goal = Number(data.goal) || 0, team = Number(data.team) || 0, pct = goal ? Math.min(100, Math.round(team * 100 / goal)) : 0;
+  const pace = goal && isCur ? Math.round(team / Math.max(dayN, 1) * r.days) : null;
+  const perDay = goal && isCur && left > 0 && team < goal ? Math.ceil((goal - team) / left) : null;
+  const rows = data.rows || []; const me = rows.find((x) => x.me);
+  const top = rows.slice(0, 3);
+  const podium = top.length ? `<div class="podium">${[1, 0, 2].filter((i) => top[i]).map((i) => { const x = top[i];
+    return `<div class="pod p${x.rank}"><div class="pod-ava">${esc((x.name || "?").split(/\s+/).map((w) => w[0]).join("").slice(0, 2))}</div>
+      <b>${esc(x.name)}</b><small>${ROLE_N[x.role] || ""}</small><div class="pod-s">${x.net != null ? fmt(x.net) : ""}</div><div class="pod-n">${x.rank}</div></div>`; }).join("")}</div>` : "";
+  out.innerHTML = `
+    <div class="card goal">
+      <div class="row between wrap"><div><span class="muted small">Jamoa maqsadi · ${r.from.slice(0, 7)}</span><h2>${goal ? `${fmt(team)} / ${fmt(goal)} so'm` : `${fmt(team)} so'm`}</h2></div>
+        ${goal ? `<b class="goal-p">${pct}%</b>` : `<span class="muted small">${can("rahbar") ? "Maqsad qo'yilmagan — «Maqsadni o'zgartirish»" : "Maqsad qo'yilmagan"}</span>`}</div>
+      ${goal ? `<div class="bar"><i style="width:${pct}%"></i></div>
+        <p class="small muted">${isCur ? `${left} kun qoldi. ` : ""}${pace ? `Hozirgi sur'atda oy oxiriga ≈ ${fmt(pace)} so'm. ` : ""}${perDay ? `Maqsadga yetish uchun kuniga ${fmt(perDay)} so'm kerak.` : team >= goal ? "🎉 Maqsad bajarildi!" : ""}</p>` : ""}
+    </div>
+    ${podium}
+    ${me && me.rank > 3 ? `<div class="card me-card"><b>Sizning o'rningiz: ${me.rank}</b> / ${data.staff_total} · ${fmt(me.net)} so'm · ${me.receipts} chek${top[2]?.net != null && me.net != null ? ` · top-3 gacha ${fmt(Math.max(0, top[2].net - me.net))} so'm` : ""}</div>` : ""}
+    <div class="card"><table class="tbl rt-t"><tr><th>#</th><th>Xodim</th><th class="r">Savdo</th><th class="r">Cheklar</th><th class="r">O'rtacha chek</th><th class="r">Baho</th><th>Nishonlar</th></tr>
+      ${rows.map((x) => `<tr class="${x.me ? "me" : ""}"><td><b>${x.rank}</b></td><td>${esc(x.name)}<br><small class="muted">${ROLE_N[x.role] || ""}${can("rahbar") && x.filial ? " · " + esc(filName(x.filial)) : ""}</small></td>
+        <td class="r">${x.net != null ? fmt(x.net) : "—"}</td><td class="r">${x.receipts}</td><td class="r">${x.avg != null ? fmt(x.avg) : ""}</td>
+        <td class="r">${x.rating ? `${x.rating}★ <small class="muted">(${x.rating_cnt})</small>` : ""}</td>
+        <td>${(x.badges || []).map((b) => `<span class="nishon" title="${BADGE[b]?.[1]} — ${BADGE[b]?.[2]}">${BADGE[b]?.[0]} ${BADGE[b]?.[1]}</span>`).join(" ")}</td></tr>`).join("")}</table>
+      ${!can("rahbar", "mudir") ? `<p class="muted small">Siz o'z natijangiz va eng yaxshi 3 talikni ko'rasiz.</p>` : ""}
+      <p class="muted small">Savdo — maslahatchi biriktirilgan cheklar maslahatchiga, qolganlari kassirga yoziladi; qaytarilgan summa ayiriladi. Baho — chekdagi QR orqali mijozlar bergan baho.</p></div>`;
+}
+$("#rt-goal").onclick = async () => {
+  await K.ensureFilials(); const fl = K.getFilials(); const g = { ...(S.settings.team_goal || {}) };
+  const res = await K.modal({ title: "Oylik jamoa maqsadi", ok: "Saqlash",
+    body: `<p class="muted small">Har bir filial uchun oylik savdo maqsadi (so'm). 0 — maqsad yo'q.</p>${fl.map((f) => `<label>${esc(f.name)}<input name="g${f.id}" type="number" min="0" step="1000000" value="${Number(g[f.id] || 0)}"></label>`).join("")}`,
+    onOk: (f) => { const o = {}; fl.forEach((x) => { const v = Number(f["g" + x.id].value) || 0; if (v > 0) o[x.id] = v; }); return o; } });
+  if (!res) return;
+  const { error } = await sb.rpc("kp_setting_save", { p_key: "team_goal", p_value: res }); if (error) return toast(errText(error), true);
+  S.settings.team_goal = res; toast("Maqsad saqlandi"); loadContest();
+};
+
+// ================= SOVG'A SERTIFIKATLARI =================
+$("#btn-gift").onclick = async () => {
+  if (S.training) return toast("O'quv rejimida sertifikat sotilmaydi", true);
+  if (!K.needShift()) return;
+  const methods = [{ code: "naqd", name: "Naqd" }, ...K.activeTypes()];
+  const cust = K.cur()?.customer;
+  const days = Number(S.settings.gift_valid_days ?? 365);
+  const res = await K.modal({ title: "Sovg'a sertifikati sotish", ok: "Sotish va chop etish",
+    body: `<div class="seg gift-sums">${[50000, 100000, 200000, 300000, 500000].map((v) => `<button type="button" data-gs="${v}">${fmt(v)}</button>`).join("")}</div>
+      <div class="frow2"><label>Summa, so'm<input name="amount" type="number" min="1000" step="1000" required inputmode="numeric" autofocus></label>
+        <label>Soni<input name="count" type="number" min="1" max="50" value="1"></label></div>
+      <div class="frow2"><label>To'lov turi<select name="method">${methods.map((m) => `<option value="${esc(m.code)}">${esc(m.name)}</option>`).join("")}</select></label>
+        <label>Amal qiladi, kun<input name="days" type="number" min="0" value="${days}"></label></div>
+      <label>Kimga / izoh<input name="note" placeholder="masalan: Aziza uchun tug'ilgan kun sovg'asi"></label>
+      ${cust ? `<label class="row gap small"><input type="checkbox" name="cust" checked> Xaridor: ${esc(cust.full_name || cust.phone)}</label>` : ""}
+      <p class="muted small">Pul smenaga «Kassaga kirim — Sovg'a sertifikati» bo'lib tushadi. Sertifikat bilan keyin istalgan filialda to'lash mumkin, qoldig'i saqlanadi.</p>`,
+    onOpen: (f) => { $$(".gift-sums [data-gs]").forEach((b) => (b.onclick = () => { f.amount.value = b.dataset.gs; $$(".gift-sums button").forEach((x) => x.classList.toggle("on", x === b)); })); },
+    onOk: (f) => { const a = Number(f.amount.value); if (!(a >= 1000)) throw new Error("Summa kamida 1 000 so'm");
+      return { amount: a, count: Math.max(1, Number(f.count.value) || 1), method: f.method.value, valid_days: Number(f.days.value) || 0, note: f.note.value.trim(), customer_id: f.cust?.checked ? cust.id : null }; } });
+  if (!res) return;
+  const { data, error } = await sb.rpc("gift_sell", { p: { ...res, shift_id: S.shift.id } });
+  if (error) return toast(errText(error), true);
+  toast(`Sotildi: ${data.codes.length} ta sertifikat × ${fmt(data.amount)} so'm`);
+  printGifts(data.codes, data.amount, data.valid_until, res.note);
+};
+async function printGifts(codes, amount, until, note) {
+  await K.loadScript(K.BC_URL);
+  const T = S.settings.receipt_template || {}; const w = Number(T.width) === 58 ? 58 : 80;
+  const cards = codes.map((c) => {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    try { window.JsBarcode(svg, c, { format: "CODE128", height: 40, width: 1.6, fontSize: 12, margin: 0 }); } catch { /* yo'q */ }
+    return `<div class="gift-card"><div class="gc-logo">${T.logo ? `<img src="${T.logo}" alt="">` : "KIDDY TOYS"}</div>
+      <div class="gc-t">SOVG'A SERTIFIKATI</div><div class="gc-sum">${fmt(amount)} <small>so'm</small></div>
+      ${note ? `<div class="gc-note">${esc(note)}</div>` : ""}<div class="gc-bc">${svg.outerHTML}</div>
+      <div class="gc-f">${until ? `Amal qiladi: ${new Date(until).toLocaleDateString("ru-RU")} gacha` : "Muddatsiz"}<br>Kiddy Toys do'konlarida xarid uchun. Naqd pulga almashtirilmaydi.</div></div>`;
+  }).join("");
+  $("#print-area").innerHTML = `<style>@page{size:${w}mm auto;margin:0}</style><div class="gifts" style="width:${w}mm">${cards}</div>`;
+  $("#print-area").classList.add("doc-mode");
+  setTimeout(() => { K.printArea(); setTimeout(() => $("#print-area").classList.remove("doc-mode"), 2500); }, 100);
+}
+// admin: sertifikatlar ro'yxati (Promo-kodlar bo'limida)
+const prevPromo = K.adminHooks.promo;
+K.adminHooks.promo = async (...a) => { await prevPromo?.(...a); loadGifts(); };
+async function loadGifts() {
+  const box = $("#gc-list"); if (!box) return;
+  const { data, error } = await sb.from("gift_cards").select("*").order("created_at", { ascending: false }).limit(300);
+  if (error) return (box.innerHTML = `<p class="err">${esc(errText(error))}</p>`);
+  const act = data.filter((g) => g.status === "active");
+  const ST = { active: ["faol", "green"], used: ["ishlatilgan", ""], void: ["bekor", "red"] };
+  box.innerHTML = `<div class="row between wrap"><h2>Sovg'a sertifikatlari</h2><span class="muted small">Faol: <b>${act.length}</b> ta, qoldiq jami <b>${fmt(act.reduce((a, g) => a + Number(g.balance), 0))}</b> so'm (mijozlar oldidagi majburiyat)</span></div>
+    ${data.length ? `<table class="tbl"><tr><th>Kod</th><th>Sotilgan</th><th>Filial</th><th class="r">Summa</th><th class="r">Qoldiq</th><th>Muddat</th><th>Holat</th><th>Izoh</th><th></th></tr>
+      ${data.map((g) => `<tr><td><b>${esc(g.code)}</b></td><td>${K.dt(g.created_at)}</td><td>${esc(filName(g.filial_id))}</td><td class="r">${fmt(g.amount)}</td><td class="r">${fmt(g.balance)}</td>
+        <td>${g.valid_until ? new Date(g.valid_until).toLocaleDateString("ru-RU") : "—"}</td><td><span class="badge ${ST[g.status][1]}">${ST[g.status][0]}</span></td>
+        <td><small>${esc(g.note || "")}</small></td><td>${g.status === "active" ? `<button class="btn link small" data-gcv="${esc(g.code)}">bekor qilish</button>` : ""}</td></tr>`).join("")}</table>`
+      : `<p class="muted">Hali sertifikat sotilmagan. Kassada «🎁 Sertifikat» tugmasi orqali sotiladi.</p>`}`;
+}
+$("#gc-list")?.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-gcv]"); if (!b) return;
+  const why = await K.uiPrompt("Sabab", { title: `Sertifikat ${b.dataset.gcv} ni bekor qilish`, ok: "Bekor qilish", hint: "Qoldiq 0 bo'ladi, pul qaytarilmaydi (kerak bo'lsa kassadan alohida xarajat qiling)." });
+  if (!why) return;
+  const { error } = await sb.rpc("gift_void", { p_code: b.dataset.gcv, p_reason: why }); if (error) return toast(errText(error), true);
+  toast("Bekor qilindi"); loadGifts();
+});
+
+// ilova ishga tushganda
+K.afterStart = () => {
+  if (!can("omborchi")) { loadElsewhere(); setInterval(loadElsewhere, 5 * 60 * 1000); }
+};

@@ -10,7 +10,7 @@
 <title>Kiddy POS — Kassa</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=202612102214">
+<link rel="stylesheet" href="style.css?v=202612121726">
 </head>
 <body>
 
@@ -83,10 +83,12 @@
     <button data-page="savdo" class="nav" title="Barcha savdolar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg><span>Savdolar</span></button>
     <button data-page="qaytar" class="nav" title="Tovar qaytarish"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span>Qaytarish</span></button>
     <button data-page="mijoz" class="nav" title="Mijozlar, bron, tug'ilgan kunlar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 4.6a3.2 3.2 0 0 1 0 6.3M18 14.8c1.8.7 3 2.5 3 5.2"/></svg><span>Mijozlar</span></button>
+    <button data-page="zal" class="nav" title="Zal savati — maslahatchi telefonda tovar yig'adi, kassir QR bilan oladi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1.2 11a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><span>Zal savati</span></button>
     <div class="nav-h">Ombor</div>
     <button data-page="kirim" class="nav" title="iBox kirimlari"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg><span>Kirim</span></button>
     <button data-page="ombor" class="nav" title="Qoldiq, inventarizatsiya, ko'chirish, hisobdan chiqarish, yorliqlar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.5 12 4l9 5.5V20H3z"/><path d="M7 20v-7h10v7M7 16.5h10"/></svg><span>Ombor</span></button>
     <div class="nav-h">Boshqaruv</div>
+    <button data-page="reyting" class="nav" title="Xodimlar musobaqasi — reyting, jamoa maqsadi, nishonlar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/></svg><span>Reyting</span></button>
     <button data-page="smena" class="nav" title="Smena"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span>Smena</span></button>
     <button data-page="admin" class="nav" title="Admin panel" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span>Admin</span></button>
     <div class="grow"></div>
@@ -127,7 +129,8 @@
         <button class="btn" id="cust-find">Topish</button>
       </div>
       <div id="cust-box"></div>
-      <button class="btn soft" id="btn-debt" type="button">Mijoz qarzini to'lash</button>
+      <div class="row gap cust-acts"><button class="btn soft grow" id="btn-debt" type="button">Mijoz qarzini to'lash</button>
+        <button class="btn soft" id="btn-gift" type="button" title="Sovg'a sertifikati sotish">🎁 Sertifikat</button></div>
       <label class="row gap small">Maslahatchi:
         <select id="seller" class="grow"><option value="">—</option></select>
       </label>
@@ -153,6 +156,31 @@
   </main>
 
   <!-- KIRIM -->
+  <main id="p-zal" class="page" hidden>
+    <div class="zal">
+      <div class="zal-top"><h1>Zal savati</h1><span class="muted small" id="zal-who"></span></div>
+      <div class="zal-search"><input id="zal-q" placeholder="Tovar nomi yoki shtrix-kod…" autocomplete="off"></div>
+      <div id="zal-sugg" class="zal-sugg"></div>
+      <div class="cust-row"><input id="zal-phone" placeholder="Mijoz telefoni (ixtiyoriy)" inputmode="tel"><button class="btn" id="zal-cust" type="button">Topish</button></div>
+      <div id="zal-custbox" class="small"></div>
+      <div id="zal-items" class="zal-items"></div>
+      <div class="zal-foot"><div><span class="muted small">Jami</span><b id="zal-total">0</b></div>
+        <button class="btn" id="zal-clear" type="button">Tozalash</button><button class="btn primary big" id="zal-qr" type="button">QR yaratish</button></div>
+      <h2 class="small muted" style="margin-top:18px">Bugungi savatlarim</h2>
+      <div id="zal-list" class="small"></div>
+    </div>
+  </main>
+
+  <main id="p-reyting" class="page" hidden>
+    <div class="rt">
+      <div class="row between wrap gap"><h1>Xodimlar musobaqasi</h1>
+        <form id="rt-f" method="post" action="#" class="fbar"><label>Oy<input type="month" name="month"></label>
+          <label class="fil-only">Filial<select name="filial"></select></label><button class="btn primary">Ko'rsatish</button>
+          <button type="button" class="btn" id="rt-goal" hidden>Maqsadni o'zgartirish</button></form></div>
+      <div id="rt-out"></div>
+    </div>
+  </main>
+
   <main id="p-kirim" class="page" hidden>
     <div class="pad">
       <div class="row between"><h1>iBox'dan kirimlar</h1><button class="btn" id="kirim-refresh">Yangilash</button></div>
@@ -275,7 +303,9 @@
           <div class="yl-bar"><label class="grow">Tovar qo'shish (skaner yoki nom)<input id="yl-q" autocomplete="off"></label>
             <label>O'lcham<select id="yl-size"><option value="58x40">58×40 mm</option><option value="40x30">40×30 mm</option><option value="30x20">30×20 mm</option><option value="A4">A4 (3×8)</option><option value="custom">O'zim kiritaman…</option></select></label>
             <div class="yl-custom" id="yl-custom" hidden><label>Eni, mm<input type="number" id="yl-w" min="15" max="120" value="50"></label><span>×</span><label>Bo'yi, mm<input type="number" id="yl-h" min="10" max="120" value="30"></label></div>
-            <button class="btn" id="yl-low">Narxi o'zgarganlar (7 kun)</button><button class="btn primary" id="yl-print">Chop etish</button></div>
+            <label>Avtomatik ro'yxat<select id="yl-auto"><option value="">— tanlang —</option><option value="stale">Yorlig'i eskirgan (narx o'zgargan / yorliq yo'q)</option><option value="new">Yangi kelganlar (7 kun)</option><option value="changed">Narxi o'zgarganlar (7 kun)</option></select></label>
+            <button class="btn" id="yl-low">Qo'shish</button><button class="btn primary" id="yl-print">Chop etish</button></div>
+          <div class="row gap wrap small muted" id="yl-info"></div>
           <div id="yl-sugg" class="row gap wrap"></div>
           <table class="tbl" id="yl-items"></table>
         </div>
@@ -361,7 +391,7 @@
       <section id="ad-tahlil" class="ad" hidden>
         <div class="row between wrap gap">
           <div class="seg" id="th-seg"><button data-v="kam" class="on">Kam qolgan / buyurtma</button><button data-v="buyurtma">Buyurtmalar</button><button data-v="olik">Sotilmay yotgan</button>
-            <button data-v="abc">ABC tahlil</button><button data-v="kamomad">Kassa kamomadi</button><button data-v="baho">Mijoz baholari</button></div>
+            <button data-v="abc">ABC tahlil</button><button data-v="kamomad">Kassa kamomadi</button><button data-v="baho">Mijoz baholari</button><button data-v="soat">Soatlar bo'yicha</button></div>
           <form id="th-f" method="post" action="#" class="fbar">
             <label class="th-date">Dan<input type="date" name="from"></label><label class="th-date">Gacha<input type="date" name="to"></label>
             <label class="fil-only">Filial<select name="filial"></select></label>
@@ -383,6 +413,7 @@
           <button class="btn primary">Yaratish</button>
         </form>
         <div class="card" id="pr-list"></div>
+        <div class="card" id="gc-list"></div>
       </section>
 
       <section id="ad-shablon" class="ad" hidden>
@@ -460,6 +491,7 @@
         <span class="row"><input name="nasiya" type="number" min="0" class="grow"><button type="button" class="btn fill" data-fill="nasiya">= qolgani</button></span></label>
     </div>
     <div class="paygrid" id="pay-types"></div>
+    <div class="pay-gift"><button type="button" class="btn" id="pay-gift-add">🎁 Sovg'a sertifikati bilan to'lash</button><div id="pay-gift-list" class="row gap wrap"></div></div>
     <p class="muted small" id="nasiya-hint" hidden>Qarzga berish uchun avval mijozni tanlang (telefon raqami bo'yicha).</p>
     <div class="row gap wrap" id="pay-quick"></div>
     <div class="change">Qaytim: <b id="pay-change">0</b> so'm</div>
@@ -488,7 +520,8 @@
 <div id="print-area"></div>
 <div id="label-area"></div>
 
-<script type="module" src="app.js?v=202612102214"></script>
-<script type="module" src="app2.js?v=202612102214"></script>
+<script type="module" src="app.js?v=202612121726"></script>
+<script type="module" src="app2.js?v=202612121726"></script>
+<script type="module" src="app3.js?v=202612121726"></script>
 </body>
 </html>

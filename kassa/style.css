@@ -592,3 +592,58 @@ body.training .side{border-top:4px solid #F3953E}
 .scan-bar{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 12px;background:#232848;color:#fff}
 .scan-last{font-weight:600;font-size:15px}.scan-last.bad{color:#F3953E}
 .scan-bar .btn{background:#fff;color:#232848;border-color:#fff;font-weight:600}
+
+/* ===== 20: sertifikat, zal savati, boshqa filial, reyting, soatlar ===== */
+.cust-acts{margin:0}.cust-acts .btn{white-space:nowrap}
+.badge.orange{background:#FFF1E2;color:#9A4A06}
+.pay-gift{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 8px}
+.gift-chip{display:inline-flex;align-items:center;gap:6px;background:#FFF4E8;border:1px solid #F8D3A8;color:#7A3A04;border-radius:10px;padding:5px 8px;font-size:13px}
+.gift-chip button{border:0;background:none;cursor:pointer;color:#9A4A06;font-size:13px}
+.gift-sums{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.gift-sums button.on{background:var(--brand);color:#fff}
+.gifts .gift-card{border:2px dashed #000;border-radius:3mm;padding:3mm;margin:0 0 3mm;text-align:center;font-family:Arial,sans-serif;color:#000;page-break-after:always;break-after:page}
+.gc-logo img{max-width:60%;max-height:16mm}.gc-logo{font-weight:900;letter-spacing:.1em}
+.gc-t{font-weight:900;font-size:13pt;letter-spacing:.06em;margin:2mm 0 1mm}
+.gc-sum{font-size:22pt;font-weight:900}.gc-sum small{font-size:10pt}
+.gc-note{font-size:9pt;margin:1mm 0}.gc-bc svg{max-width:100%;height:auto;margin:2mm 0}
+.gc-f{font-size:7.5pt;line-height:1.3}
+.else-chip{display:inline-block;margin-top:4px;border:1px solid #CFD4EE;background:#EEF0FA;color:var(--brand);border-radius:8px;padding:1px 6px;font-size:11px;font-weight:700;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.else-chip:hover{background:var(--brand);color:#fff}
+.else-list{display:grid;gap:6px;margin:8px 0 12px}
+.else-opt{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer}
+.else-opt span{flex:1}.else-opt:has(input:checked){border-color:var(--brand);background:#F3F4FB}
+/* zal savati (telefon uchun) */
+#p-zal{overflow:auto}
+.zal{max-width:560px;margin:0 auto;padding:16px 14px 90px}
+.zal-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px}.zal-top h1{margin:0 0 10px;font-size:22px}
+.zal-search{display:flex;gap:8px;align-items:center}.zal-search input{flex:1;height:50px;font-size:16px;border-radius:14px}
+.zal-sugg{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.zal-items{display:grid;gap:8px;margin:10px 0}
+.zal-it{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.zal-it .nm{flex:1;font-weight:700;font-size:14px}.zal-it .nm small{display:block;font-weight:500;color:var(--muted)}
+.zal-q{display:flex;align-items:center;gap:8px}.zal-q .btn{width:40px;height:40px;padding:0;font-size:20px}.zal-q b{min-width:22px;text-align:center}
+.zal-foot{position:sticky;bottom:0;display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:10px 12px;box-shadow:0 6px 20px rgba(20,24,60,.08)}
+.zal-foot>div{flex:1;display:flex;flex-direction:column}.zal-foot b{font-size:18px}
+.zal-row{display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}.zal-row span:nth-child(2){flex:1}
+.zal-qrbox{text-align:center}.zal-qrbox img{width:min(260px,70vw);image-rendering:pixelated}
+.zal-code{font-size:30px;font-weight:900;letter-spacing:.12em;margin:6px 0}
+/* reyting */
+#p-reyting{overflow:auto}.rt{padding:18px 22px;max-width:1100px}
+.rt h1{margin:0}
+.goal h2{margin:4px 0}.goal-p{font-size:28px;color:var(--brand)}
+.goal .bar{height:14px;border-radius:8px;background:#EEF0FA;overflow:hidden;margin:10px 0}
+.goal .bar i{display:block;height:100%;background:linear-gradient(90deg,#5462A9,#87BF5A);border-radius:8px}
+.podium{display:flex;justify-content:center;align-items:flex-end;gap:14px;margin:18px 0}
+.pod{background:#fff;border:1px solid var(--line);border-radius:18px;padding:14px 12px 0;width:170px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:2px}
+.pod small{color:var(--muted)}.pod-s{font-weight:800;margin:4px 0}
+.pod-ava{width:52px;height:52px;border-radius:50%;background:var(--brand);color:#fff;font-weight:900;display:flex;align-items:center;justify-content:center;font-size:18px;margin-bottom:4px}
+.pod-n{width:100%;border-radius:12px 12px 0 0;color:#fff;font-weight:900;font-size:22px;margin-top:8px}
+.pod.p1 .pod-n{background:#F3953E;height:64px;line-height:64px}.pod.p2 .pod-n{background:#5462A9;height:44px;line-height:44px}.pod.p3 .pod-n{background:#87BF5A;height:32px;line-height:32px}
+.pod.p1 .pod-ava{background:#F3953E;width:62px;height:62px}
+.me-card{background:#F3F4FB;border-color:#CFD4EE}
+.rt-t tr.me td{background:#FFF7EE}
+.nishon{display:inline-block;background:#F3F4FB;border-radius:8px;padding:2px 7px;font-size:12px;margin:1px 0}
+/* soatlar */
+.hm-wrap{overflow:auto}.tbl.hm td,.tbl.hm th{padding:6px 4px;min-width:30px}.tbl.hm td.c,.tbl.hm th.c{text-align:center}
+.abc-f{margin-bottom:10px}
+@media (max-width:700px){.rt{padding:12px}.pod{width:31%;padding:10px 6px 0}.pod-s{font-size:12px}}
