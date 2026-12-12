@@ -721,7 +721,7 @@ return `<div class=bn><div class="bx dk s2"><small>Bugungi smena · ${st}</small
 <div class=bx onclick="nv('tasks')">${newT?`<span class=badge>${newT}</span>`:''}<small>Vazifa</small><strong>${open}</strong><span class=sm>ochiq</span></div>
 <div class="bx or"><small>Reyting</small><strong>★ ${SC}</strong><span class=sm>shu oy</span></div>
 <div class="bx r2" onclick="nv('month')"><small>Davomat</small><strong>${tot.toFixed(0)} soat</strong><span class=sm>${G.length} kun · shu oy</span><div class=bars>${last.map((h,i)=>`<i class="${i==last.length-1?'h':''}" style="height:${Math.round(h/mx*100)}%"></i>`).join('')}</div></div>
-<div class=bx onclick="nv('fin')"><small>Hisob</small><strong style="font-size:21px">${num(bal)}</strong><span class=sm>so'm</span></div>
+<div class=bx onclick="nv('fin')"><small>Hisob</small><strong style="font-size:clamp(15px,5vw,21px);white-space:nowrap">${num(bal)}</strong><span class=sm>so'm</span></div>
 <div class=bx onclick="nv('leave')"><small>Ruxsat</small><strong style="font-size:19px">So'rash</strong><span class=sm>ta'til, dam olish ›</span></div>
 <div class="bx s2" onclick="nv('ann')">${unread?`<span class=badge>${unread}</span>`:''}<small>E'lonlar</small><strong style="font-size:17px;line-height:1.25">${unread?unread+' ta yangi e\'lon':'Yangi e\'lon yo\'q'}</strong></div>
 <div class="bx s2 rd2" onclick="A.sos()"><small>Shoshilinch</small><strong style="font-size:18px">🚨 SOS — yordam kerak</strong><span class=sm>Adminga joylashuvingiz bilan xabar ketadi</span></div></div>`};
