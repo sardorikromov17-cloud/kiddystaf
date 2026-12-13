@@ -647,3 +647,6 @@ body.training .side{border-top:4px solid #F3953E}
 .hm-wrap{overflow:auto}.tbl.hm td,.tbl.hm th{padding:6px 4px;min-width:30px}.tbl.hm td.c,.tbl.hm th.c{text-align:center}
 .abc-f{margin-bottom:10px}
 @media (max-width:700px){.rt{padding:12px}.pod{width:31%;padding:10px 6px 0}.pod-s{font-size:12px}}
+
+.pill.stock{cursor:pointer}
+.pill.stock.on{color:#fff;background:var(--brand);border-color:var(--brand)}

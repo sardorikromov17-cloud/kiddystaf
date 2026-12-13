@@ -370,12 +370,28 @@ function search(q) {
     return S.list.filter((p) => p.price != null && p.qty > 0).slice(0, 48);
   }
   const words = q.split(/\s+/);
-  const out = [];
+  const out = []; S.outHidden = 0;
   for (const p of S.list) {
-    if (words.every((w) => p._q.includes(w))) { out.push(p); if (out.length >= 60) break; }
+    if (!words.every((w) => p._q.includes(w))) continue;
+    if (S.hideOut && p.qty <= 0) { S.outHidden++; continue; }
+    out.push(p); if (out.length >= 60) break;
   }
   return out;
 }
+// «Faqat bor tovarlar»: tugagan tovarlarni bir tugma bilan yashirish (tanlov eslab qolinadi)
+S.hideOut = (() => { try { return localStorage.getItem("kp_hide_out") === "1"; } catch { return false; } })();
+function renderStockPill() {
+  const b = $("#pill-stock"); if (!b) return;
+  b.textContent = S.hideOut ? "✓ Faqat bor tovarlar" : "Tugaganlar ham ko'rinadi";
+  b.classList.toggle("on", S.hideOut);
+}
+function toggleHideOut() {
+  S.hideOut = !S.hideOut;
+  try { localStorage.setItem("kp_hide_out", S.hideOut ? "1" : "0"); } catch { /* yo'q */ }
+  renderStockPill(); renderGrid(qEl.value);
+}
+$("#pill-stock").onclick = toggleHideOut;
+renderStockPill();
 
 const PH_ICON = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg>`;
 const AV = [["#EEF0F8", "#4A57A0"], ["#FDEDED", "#C93838"], ["#FEF2E6", "#C4650F"], ["#EFF7E8", "#5A8F33"]];
@@ -409,12 +425,13 @@ function renderGrid(q) {
       <div class="pb"><div class="nm">${esc(p.name)}</div>
       <div class="pr"><b>${p.price == null ? "narx yo'q" : fmt(p.price)}</b>${st}</div>
       ${p.shelf ? `<div class="sh">Javon ${esc(p.shelf)}</div>` : ""}${window.KP?.elseChip?.(p) || ""}</div>
-    </div>`; }).join("") : `<div class="empty"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><p>Hech narsa topilmadi</p></div>`;
+    </div>`; }).join("") : `<div class="empty"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><p>Hech narsa topilmadi</p>${q.trim() && S.hideOut && S.outHidden ? `<small>${S.outHidden} ta mos tovar tugagan — <button type="button" class="btn link small" data-showout>ularni ko'rsatish</button></small>` : ""}</div>`;
 }
 $("#grid").addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.classList.contains("prod")) { e.preventDefault(); e.target.click(); } });
 $("#grid").addEventListener("click", (e) => {
   const pn = e.target.closest("[data-pin]"); if (pn) { e.stopPropagation(); return togglePin(Number(pn.dataset.pin)); }
   const el = e.target.closest("[data-else]"); if (el) { e.stopPropagation(); return window.KP?.openElsewhere?.(Number(el.dataset.else)); }
+  if (e.target.closest("[data-showout]")) return toggleHideOut();
   const b = e.target.closest(".prod"); if (!b) return;
   addToCart(Number(b.dataset.id));
 });
