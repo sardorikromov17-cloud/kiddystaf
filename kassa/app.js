@@ -339,7 +339,11 @@ async function loadCatalog() {
     ]);
     const cat = { products, barcodes, prices, stock, at: Date.now() };
     indexCatalog(cat); await idbSet(key, cat);
-  } catch (e) { if (!cached) toast("Katalogni yuklab bo'lmadi: " + errText(e), true); }
+  } catch (e) {
+    // ruxsat yoki tarmoq xatosi — kassir bo'sh ekranga qarab qolmasin, sababini ko'rsin
+    toast((cached ? "Tovarlar yangilanmadi, oxirgi saqlangan nusxa ko'rsatilmoqda: " : "Tovarlarni yuklab bo'lmadi: ") + errText(e), true);
+    if (!cached) $("#grid").innerHTML = `<div class="empty"><p>Tovarlar yuklanmadi</p><small>${esc(errText(e))}</small><button type="button" class="btn" onclick="location.reload()">Qayta urinish</button></div>`;
+  }
 }
 
 // Jonli yangilanish: boshqa kassada sotilgan / qaytarilgan / kirim qilingan tovar qoldig'i va narxi darhol shu ekranda ham o'zgaradi
