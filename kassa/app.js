@@ -553,7 +553,7 @@ function renderCart() {
       <div class="sum">${lineDisc(it) ? `<s>${fmt(p.price * it.qty)}</s>${fmt(p.price * it.qty - lineDisc(it))}` : fmt(p.price * it.qty)}
         <button class="disc-b ${lineDisc(it) ? "on" : ""}" data-disc title="Shu tovarga chegirma">${lineDisc(it) ? (it.dkind === "pct" ? "−" + it.dval + "%" : "−" + fmt(lineDisc(it))) : "%"}</button></div>
       <button class="del" data-del aria-label="O'chirish">×</button></div>`;
-  }).join("") || `<div class="empty"><svg viewBox="0 0 24 24"><path d="M3 5v14M7 5v14M11 5v14M14 5v14M18 5v14M21 5v14"/></svg><p>Chek bo'sh</p><small>Tovarni skanerlang yoki chapdan tanlang</small></div>`;
+  }).join("") || `<div class="empty"><svg viewBox="0 0 24 24"><path d="M3 5v14M7 5v14M11 5v14M14 5v14M18 5v14M21 5v14"/></svg><p>Chek bo'sh</p></div>`;
   const tt = tabTotals(t);
   $("#t-sub").textContent = fmt(tt.sub);
   $("#t-disc").textContent = tt.disc ? "−" + fmt(tt.disc) : "0";
@@ -668,7 +668,7 @@ async function openDiscount(itemIdx = null) {
   if (ok === "rm") toast("Chegirmalar olib tashlandi");
 }
 function renderSellers() {
-  $("#seller").innerHTML = `<option value="">—</option>` + S.staff.filter((s) => ["sotuvchi", "kassir", "mudir"].includes(s.role))
+  $("#seller").innerHTML = `<option value="">Maslahatchi —</option>` + S.staff.filter((s) => ["sotuvchi", "kassir", "mudir"].includes(s.role))
     .map((s) => `<option value="${s.user_id}">${esc(s.full_name)}</option>`).join("");
 }
 $("#seller").onchange = (e) => { cur().seller_id = e.target.value; saveTabs(); };
@@ -958,11 +958,13 @@ async function loadSmena() {
 function fillIncMethods() { $("#inc-form").method.innerHTML = moneyMethods().map((m) => `<option value="${m.code}">${esc(m.name)}</option>`).join(""); }
 $("#inc-form").addEventListener("change", (e) => {
   if (e.target.name !== "category") return; const q = e.target.value === "qarz";
-  $("#inc-form .inc-money").hidden = q; $("#inc-btn").textContent = q ? "Mijozni tanlash va qarzni olish" : "Kirimni saqlash";
+  const g = e.target.value === "sertifikat";
+  $("#inc-form .inc-money").hidden = q || g; $("#inc-btn").textContent = q ? "Mijozni tanlash va qarzni olish" : g ? "Sertifikat sotish oynasini ochish" : "Kirimni saqlash";
 });
 $("#inc-form").addEventListener("submit", async (e) => {
   e.preventDefault(); const f = e.target; if (!needShift()) return;
   if (f.category.value === "qarz") return $("#btn-debt").click();
+  if (f.category.value === "sertifikat") return $("#btn-gift").click();
   const amount = Number(f.amount.value); if (!(amount > 0)) return toast("Summani kiriting", true);
   const ok = await uiConfirm("", { title: "Kassaga kirim", html: `<b>${fmt(amount)} so'm</b> · ${esc(typeName(f.method.value))}<br>${esc(f.category.value)}${f.note.value ? " — " + esc(f.note.value) : ""}`, ok: "Saqlash" });
   if (!ok) return;

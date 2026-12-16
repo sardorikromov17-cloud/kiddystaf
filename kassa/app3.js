@@ -249,3 +249,20 @@ $("#gc-list")?.addEventListener("click", async (e) => {
 K.afterStart = () => {
   if (!can("omborchi")) { loadElsewhere(); setInterval(loadElsewhere, 5 * 60 * 1000); }
 };
+
+// ===== kassa: tovarlar va chek orasidagi chiziqni sudrab kenglikni o'zgartirish =====
+(() => {
+  const sp = $("#kassa-split"), cart = document.querySelector("#p-kassa .col-cart"); if (!sp || !cart) return;
+  const KEY = "kp_cart_w", MIN = 300;
+  const maxW = () => Math.max(MIN, Math.round(innerWidth * 0.6));
+  const apply = (w) => { if (!w) { cart.style.width = ""; return; } cart.style.width = Math.min(maxW(), Math.max(MIN, w)) + "px"; };
+  try { apply(Number(localStorage.getItem(KEY)) || 0); } catch { /* yo'q */ }
+  let drag = null;
+  sp.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, w: cart.getBoundingClientRect().width }; sp.setPointerCapture(e.pointerId); sp.classList.add("on"); document.body.classList.add("resizing"); e.preventDefault(); });
+  sp.addEventListener("pointermove", (e) => { if (drag) apply(drag.w + (drag.x - e.clientX)); });
+  const end = () => { if (!drag) return; drag = null; sp.classList.remove("on"); document.body.classList.remove("resizing");
+    try { localStorage.setItem(KEY, String(Math.round(cart.getBoundingClientRect().width))); } catch { /* yo'q */ } };
+  sp.addEventListener("pointerup", end); sp.addEventListener("pointercancel", end);
+  sp.addEventListener("dblclick", () => { apply(0); try { localStorage.removeItem(KEY); } catch { /* yo'q */ } });
+  addEventListener("resize", () => { if (cart.style.width) apply(parseInt(cart.style.width, 10)); });
+})();

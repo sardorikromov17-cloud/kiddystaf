@@ -10,7 +10,7 @@
 <title>Kiddy POS — Kassa</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=202612162258">
+<link rel="stylesheet" href="style.css?v=202612162308">
 </head>
 <body>
 
@@ -105,13 +105,12 @@
         <div class="search">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
           <input id="q" placeholder="Tovar nomi yoki shtrix-kod…" autocomplete="off">
-          <span class="kbd-s">F2</span>
         </div>
       </div>
       <div class="pills">
         <span class="pill" id="pill-filial"></span>
         <span class="pill" id="pill-net"></span>
-        <span class="pill" id="pill-cashier"></span>
+        <span class="pill" id="pill-cashier" hidden></span>
         <button class="pill rate" id="pill-rate" title="Kursni o'zgartirish"></button>
         <button type="button" class="pill stock" id="pill-stock" title="Tugagan (qoldig'i 0) tovarlarni qidiruvda ko'rsatish yoki yashirish"></button>
         <span class="pill warn" id="pill-queue" hidden></span>
@@ -119,22 +118,19 @@
       <div id="quick" class="quick" hidden></div>
       <div id="grid" class="grid"></div>
     </div>
+    <div class="split" id="kassa-split" role="separator" aria-orientation="vertical" title="Sudrab kengligini o'zgartiring · ikki marta bosing — asl holiga"></div>
 
     <aside class="col-cart">
       <div id="tabs" class="tabs" role="tablist" aria-label="Ochiq cheklar"></div>
-      <div class="hint row between"><span><b id="tabs-count"></b> · F9 yangi · F12 to'lash</span>
-        <button class="btn link small" id="tabs-clean" type="button" style="height:auto;padding:0">Bo'shlarini yopish</button></div>
+      <div hidden><b id="tabs-count"></b><button id="tabs-clean" type="button"></button></div>
       <div class="cust-row">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
         <input id="cust-phone" placeholder="Mijoz telefoni (+998…)">
         <button class="btn" id="cust-find">Topish</button>
       </div>
       <div id="cust-box"></div>
-      <div class="row gap cust-acts"><button class="btn soft grow" id="btn-debt" type="button">Mijoz qarzini to'lash</button>
-        <button class="btn soft" id="btn-gift" type="button" title="Sovg'a sertifikati sotish">🎁 Sertifikat</button></div>
-      <label class="row gap small">Maslahatchi:
-        <select id="seller" class="grow"><option value="">—</option></select>
-      </label>
+      <div hidden><button id="btn-debt" type="button"></button><button id="btn-gift" type="button"></button></div>
+      <select id="seller" class="seller-sel" aria-label="Maslahatchi"><option value="">Maslahatchi —</option></select>
       <div id="cart" class="cart"></div>
       <div class="cart-actions">
         <button class="btn" id="btn-discount" title="Chegirma"><svg viewBox="0 0 24 24"><path d="M19 5 5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/></svg>Chegirma</button>
@@ -198,7 +194,7 @@
       <div class="smena-grid">
         <form id="inc-form" method="post" action="#" class="card grow">
           <h2>Kassaga kirim</h2>
-          <label>Turi<select name="category"><option value="Yetkazib berish puli">Yetkazib berish (dastavka) puli</option><option value="qarz">Mijoz qarzini to'lashi</option><option value="Avvalgi kun qoldig'i">Avvalgi kun qoldig'i</option><option value="Boshqa kirim">Boshqa kirim</option></select></label>
+          <label>Turi<select name="category"><option value="Yetkazib berish puli">Yetkazib berish (dastavka) puli</option><option value="qarz">Mijoz qarzini to'lashi</option><option value="sertifikat">Sovg'a sertifikati sotish</option><option value="Avvalgi kun qoldig'i">Avvalgi kun qoldig'i</option><option value="Boshqa kirim">Boshqa kirim</option></select></label>
           <div class="inc-money"><label>Usul<select name="method"></select></label>
           <label>Summa (so'm)<input name="amount" type="number" min="1" inputmode="numeric"></label></div>
           <label>Izoh<input name="note" placeholder="masalan: buyurtma №, mijoz ismi"></label>
@@ -521,8 +517,8 @@
 <div id="print-area"></div>
 <div id="label-area"></div>
 
-<script type="module" src="app.js?v=202612162258"></script>
-<script type="module" src="app2.js?v=202612162258"></script>
-<script type="module" src="app3.js?v=202612162258"></script>
+<script type="module" src="app.js?v=202612162308"></script>
+<script type="module" src="app2.js?v=202612162308"></script>
+<script type="module" src="app3.js?v=202612162308"></script>
 </body>
 </html>
