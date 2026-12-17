@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="uz"><head><meta charset="utf-8"><title>Kiddy Ishxona</title>
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#4A57A6">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#1B4D2A">
 <link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Bricolage+Grotesque:wght@600;700&display=swap" rel="stylesheet"><style>
 :root{--p:#4A57A6;--p2:#7886D0;--bg:#F2F3FA;--tx:#1B2142;--mu:#64748B;--ln:#E3E6F2}
@@ -831,4 +831,12 @@ A.bsave=async()=>{for(let i=0;i<CATS.length;i++){const x=+v('bl'+i)||0;await db.
 /* --- avtomatik xabarlar (admin) --- */
 V.auto=async()=>`<div class=c><b>Avtomatik xabarlar (Telegram)</b><div class=m style="line-height:1.7">⏰ <b>Kechikkanlar</b> — xodim kechiksa o'ziga va adminga avtomatik xabar boradi (har 10 daqiqada tekshiriladi).<br>❌ <b>Kelmaganlar</b> — smena boshlanganidan 15 daqiqa o'tib kelmasa eslatma.<br>📝 <b>Vazifa eslatmasi</b> — har kuni 09:30 da muddati bugun bo'lgan vazifalar.<br>📊 <b>Haftalik hisobot</b> — har dushanba 08:00 da egasiga.</div></div><div class=c><b>Haftalik hisobot</b><p class=m>Xabar Telegram ulangan adminlarga boradi.</p><div class=r><button onclick=A.wk()>Hozir yuborish</button></div></div>`;
 A.wk=async()=>{if(!OK)return alert('Demo rejimda yuborilmaydi');try{const{data:{session}}=await db.auth.getSession();const r=await fetch(URL_+'/functions/v1/staf-cron?mode=weekly',{headers:{Authorization:'Bearer '+session.access_token,apikey:KEY}});alert(r.ok?'Hisobot Telegramga yuborildi ✅':'Xato: '+r.status)}catch(e){alert(e.message)}};
+
+/* ===== Android: ilovani o'rnatish ===== */
+{let ip=null;const st=window.matchMedia&&matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();ip=e;if(st)return;try{if(localStorage.getItem('instNo'))return}catch(_){}
+if($('#inst'))return;document.body.insertAdjacentHTML('beforeend','<div id=inst style="position:fixed;left:12px;right:12px;bottom:92px;z-index:60;background:#1B4D2A;color:#fff;border-radius:20px;padding:14px 16px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 30px rgba(0,0,0,.3)"><div style="flex:1;font-size:14px;line-height:1.3"><b>Ilovani o\'rnating</b><br><span style="opacity:.8">Telefon ekraniga qo\'yilsa, ilova kabi ochiladi</span></div><button onclick=A.inst() style="width:auto;background:#E8892A;color:#fff;border:0;border-radius:14px;padding:10px 16px;font-weight:700">O\'rnatish</button><button onclick=A.instNo() style="width:auto;background:transparent;color:#fff;border:0;font-size:20px;padding:4px 8px">\u00d7</button></div>')});
+A.inst=async()=>{if(!ip)return;ip.prompt();await ip.userChoice.catch(()=>{});ip=null;$('#inst')?.remove()};
+A.instNo=()=>{try{localStorage.setItem('instNo','1')}catch(_){}$('#inst')?.remove()};
+window.addEventListener('appinstalled',()=>$('#inst')?.remove())}
 </script></body></html>
