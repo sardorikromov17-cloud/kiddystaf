@@ -266,3 +266,18 @@ K.afterStart = () => {
   sp.addEventListener("dblclick", () => { apply(0); try { localStorage.removeItem(KEY); } catch { /* yo'q */ } });
   addEventListener("resize", () => { if (cart.style.width) apply(parseInt(cart.style.width, 10)); });
 })();
+
+// ===== kompyuterga ilova qilib o'rnatish (monoblok uchun) =====
+(() => {
+  let ev = null;
+  const nav = document.querySelector("#nav-train");
+  if (!nav) return;
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "nav"; b.id = "nav-install"; b.hidden = true;
+  b.title = "Kassani shu kompyuterga ilova qilib o'rnatish — ish stolida belgisi bo'ladi, internetsiz ham ochiladi";
+  b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 19h16"/></svg><span>O'rnatish</span>`;
+  nav.insertAdjacentElement("beforebegin", b);
+  addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); ev = e; b.hidden = false; });
+  addEventListener("appinstalled", () => { b.hidden = true; toast("Kiddy Kassa kompyuterga o'rnatildi — ish stolidagi belgidan oching"); });
+  b.onclick = async () => { if (!ev) return; ev.prompt(); await ev.userChoice.catch(() => null); ev = null; b.hidden = true; };
+})();

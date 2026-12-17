@@ -10,7 +10,10 @@
 <title>Kiddy POS — Kassa</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=202612171413">
+<link rel="stylesheet" href="style.css?v=202612171424">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#232848">
+<link rel="apple-touch-icon" href="img/k192.png">
 </head>
 <body>
 
@@ -517,8 +520,12 @@
 <div id="print-area"></div>
 <div id="label-area"></div>
 
-<script type="module" src="app.js?v=202612171413"></script>
-<script type="module" src="app2.js?v=202612171413"></script>
-<script type="module" src="app3.js?v=202612171413"></script>
+<script type="module" src="app.js?v=202612171424"></script>
+<script type="module" src="app2.js?v=202612171424"></script>
+<script>
+  // internetsiz ishlash: sahifa fayllarini kompyuterda saqlash
+  if ("serviceWorker" in navigator && location.protocol === "https:") addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+</script>
+<script type="module" src="app3.js?v=202612171424"></script>
 </body>
 </html>

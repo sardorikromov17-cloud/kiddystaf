@@ -77,8 +77,9 @@ async function fetchAll(table, cols, filter) {
 async function boot() {
   const url = new URL(location.href);
   if (url.searchParams.get("kassa")) localStorage.setItem("kp_register", url.searchParams.get("kassa"));
-  const { data } = await sb.auth.getSession();
-  if (!data.session) return showLogin();
+  let data = null;
+  try { ({ data } = await sb.auth.getSession()); } catch { /* internet yo'q */ }
+  if (!data?.session) return !navigator.onLine && localStorage.getItem("kp-kassa-auth") ? offlineBoot() : showLogin();
   await afterLogin();
 }
 
@@ -158,8 +159,28 @@ document.addEventListener("click", async (e) => {
   if (e.target.closest("[data-act=logout]")) { await sb.auth.signOut({ scope: "local" }); location.reload(); }
 });
 
+// ---- internetsiz kirish: oxirgi muvaffaqiyatli kirish ma'lumotlari kompyuterda saqlanadi ----
+async function saveBoot(shift = S.shift) {
+  if (TRAINING || !S.me) return;
+  try { await idbSet("boot", { uid: S.me.user_id, me: S.me, fil: S.filial, staff: S.staff, pt: S.payTypes, settings: S.settings, shift: shift?.training ? null : shift, at: Date.now() }); } catch { /* yo'q */ }
+}
+async function offlineBoot() {
+  let uid = null;
+  try { uid = JSON.parse(localStorage.getItem("kp-kassa-auth") || "null")?.user?.id; } catch { /* yo'q */ }
+  const snap = await idbGet("boot").catch(() => null);
+  if (!uid || !snap || snap.uid !== uid) return showLogin("Internet yo'q. Bu kompyuterda avval internet bor paytda bir marta kirish kerak.");
+  if (!snap.shift) return showLogin("Internet yo'q va ochiq smena yo'q. Smenani internet bor paytda oching.");
+  S.me = snap.me; S.filial = snap.fil; S.staff = snap.staff || []; S.payTypes = snap.pt || JSON.parse(localStorage.getItem("kp_pay_types") || "[]");
+  Object.assign(S.settings, snap.settings || {}); S.shift = snap.shift; S.offlineBoot = true;
+  await startApp();
+  toast("Internetsiz rejim: sotuvlar navbatga yoziladi va internet qaytganda o'zi yuboriladi");
+  addEventListener("online", () => setTimeout(() => location.reload(), 3000), { once: true });
+}
 async function afterLogin() {
-  const { data: u } = await sb.auth.getUser();
+  if (!navigator.onLine) return offlineBoot();
+  let u, uerr;
+  try { const r = await sb.auth.getUser(); u = r.data; uerr = r.error; } catch (e) { uerr = e; }
+  if (!u?.user && uerr && isNetErr(uerr)) return offlineBoot();
   if (!u?.user) return showLogin();
   const { data: me, error } = await sb.from("staff").select("user_id,login,full_name,role,filial_id,active").eq("user_id", u.user.id).maybeSingle();
   const deny = async (m) => { await sb.auth.signOut({ scope: "local" }); showLogin(m); };
@@ -241,6 +262,7 @@ $("#open-form").addEventListener("submit", async (e) => {
 
 // ---------------- ilova ----------------
 async function startApp() {
+  if (!S.offlineBoot && navigator.onLine) saveBoot();
   show("v-app");
   applySide(can("omborchi") ? "kirim" : can("sotuvchi") ? "zal" : "kassa");
   $$(".nav[data-page]").forEach((b) => {
@@ -1017,7 +1039,7 @@ $("#close-form").addEventListener("submit", async (e) => {
   const { data, error } = await sb.rpc("close_shift", { p_shift: S.shift.id, p_counted_uzs: Number(f.uzs.value), p_counted_usd: Number(f.usd.value), p_note: f.note.value });
   if (error) return toast(errText(error), true);
   await uiAlert("Smena yopildi", `<div class="dc-sum"><div><span>So'm farqi</span><b class="${data.diff_uzs ? "red" : ""}">${fmt(data.diff_uzs)}</b></div><div><span>Dollar farqi</span><b class="${data.diff_usd ? "red" : ""}">$${fmt(data.diff_usd)}</b></div></div>`);
-  localStorage.removeItem(tabsKey()); location.reload();
+  localStorage.removeItem(tabsKey()); await saveBoot(null); location.reload();
 });
 
 
