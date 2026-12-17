@@ -8,7 +8,8 @@ const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { storageKey: "
 // Yangi kassir mashq qiladi: sotuv va boshqa yozuvlar bazaga TUSHMAYDI, qoldiq kamaymaydi, chekda «O'QUV» belgisi.
 const TRAINING = (() => { try { return sessionStorage.getItem("kp_train") === "1"; } catch { return false; } })();
 const TRAIN_READ = new Set(["admin_report", "abc_report", "audit_list", "customer_card", "dead_stock", "debtors_list", "low_stock", "low_stock_wh",
-  "promo_check", "ratings_report", "receipt_lookup", "returns_list", "sales_list", "shift_history", "kp_staff_list"]);
+  "promo_check", "ratings_report", "receipt_lookup", "returns_list", "sales_list", "shift_history", "kp_staff_list",
+  "stock_elsewhere", "staff_contest", "hourly_report", "labels_due", "gift_check"]);
 if (TRAINING) {
   const realRpc = sb.rpc.bind(sb); let n = 0;
   sb.rpc = (fn, args, opts) => {
@@ -184,6 +185,7 @@ async function afterLogin() {
   (st || []).forEach((r) => (S.settings[r.key] = r.value));
 
   if (can("omborchi") && !TRAINING) { startApp(); goPage("kirim"); return; }
+  if (can("sotuvchi")) { startApp(); goPage("zal"); return; }
   const { data: sh } = await sb.from("shifts").select("*").eq("cashier_id", me.user_id).is("closed_at", null).maybeSingle();
   if (TRAINING) { S.shift = { id: -1, training: true, filial_id: fil.id, register_no: register(), cashier_id: me.user_id, opened_at: new Date().toISOString(), opening_cash: 0, usd_rate: sh?.usd_rate ?? null }; startApp(); return; }
   if (sh) { S.shift = sh; startApp(); return; }
@@ -240,11 +242,11 @@ $("#open-form").addEventListener("submit", async (e) => {
 // ---------------- ilova ----------------
 async function startApp() {
   show("v-app");
-  applySide(can("omborchi") ? "kirim" : "kassa");
+  applySide(can("omborchi") ? "kirim" : can("sotuvchi") ? "zal" : "kassa");
   $$(".nav[data-page]").forEach((b) => {
     const p = b.dataset.page;
     b.hidden = (p === "kirim" && !can("rahbar", "mudir", "omborchi")) || (p === "admin" && !can("rahbar", "mudir"))
-      || (!["kirim", "ombor"].includes(p) && can("omborchi"));
+      || (!["kirim", "ombor"].includes(p) && can("omborchi")) || (!["zal", "reyting"].includes(p) && can("sotuvchi"));
     b.onclick = () => goPage(p);
   });
   if (!can("omborchi")) {
@@ -255,6 +257,7 @@ async function startApp() {
     flushQueue(); setInterval(flushQueue, 30000);
     subscribeLive();
   }
+  window.KP?.afterStart?.();
 }
 
 function goPage(p) {
@@ -336,7 +339,11 @@ async function loadCatalog() {
     ]);
     const cat = { products, barcodes, prices, stock, at: Date.now() };
     indexCatalog(cat); await idbSet(key, cat);
-  } catch (e) { if (!cached) toast("Katalogni yuklab bo'lmadi: " + errText(e), true); }
+  } catch (e) {
+    // ruxsat yoki tarmoq xatosi — kassir bo'sh ekranga qarab qolmasin, sababini ko'rsin
+    toast((cached ? "Tovarlar yangilanmadi, oxirgi saqlangan nusxa ko'rsatilmoqda: " : "Tovarlarni yuklab bo'lmadi: ") + errText(e), true);
+    if (!cached) $("#grid").innerHTML = `<div class="empty"><p>Tovarlar yuklanmadi</p><small>${esc(errText(e))}</small><button type="button" class="btn" onclick="location.reload()">Qayta urinish</button></div>`;
+  }
 }
 
 // Jonli yangilanish: boshqa kassada sotilgan / qaytarilgan / kirim qilingan tovar qoldig'i va narxi darhol shu ekranda ham o'zgaradi
@@ -367,12 +374,28 @@ function search(q) {
     return S.list.filter((p) => p.price != null && p.qty > 0).slice(0, 48);
   }
   const words = q.split(/\s+/);
-  const out = [];
+  const out = []; S.outHidden = 0;
   for (const p of S.list) {
-    if (words.every((w) => p._q.includes(w))) { out.push(p); if (out.length >= 60) break; }
+    if (!words.every((w) => p._q.includes(w))) continue;
+    if (S.hideOut && p.qty <= 0) { S.outHidden++; continue; }
+    out.push(p); if (out.length >= 60) break;
   }
   return out;
 }
+// «Faqat bor tovarlar»: tugagan tovarlarni bir tugma bilan yashirish (tanlov eslab qolinadi)
+S.hideOut = (() => { try { return localStorage.getItem("kp_hide_out") === "1"; } catch { return false; } })();
+function renderStockPill() {
+  const b = $("#pill-stock"); if (!b) return;
+  b.textContent = S.hideOut ? "✓ Faqat bor tovarlar" : "Tugaganlar ham ko'rinadi";
+  b.classList.toggle("on", S.hideOut);
+}
+function toggleHideOut() {
+  S.hideOut = !S.hideOut;
+  try { localStorage.setItem("kp_hide_out", S.hideOut ? "1" : "0"); } catch { /* yo'q */ }
+  renderStockPill(); renderGrid(qEl.value);
+}
+$("#pill-stock").onclick = toggleHideOut;
+renderStockPill();
 
 const PH_ICON = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg>`;
 const AV = [["#EEF0F8", "#4A57A0"], ["#FDEDED", "#C93838"], ["#FEF2E6", "#C4650F"], ["#EFF7E8", "#5A8F33"]];
@@ -405,12 +428,14 @@ function renderGrid(q) {
       ${canPin() ? `<button type="button" class="pin ${pin ? "on" : ""}" data-pin="${p.id}" title="${pin ? "Tepadan olib tashlash" : "Tepaga mixlash"}">${PIN_SVG}</button>` : ""}
       <div class="pb"><div class="nm">${esc(p.name)}</div>
       <div class="pr"><b>${p.price == null ? "narx yo'q" : fmt(p.price)}</b>${st}</div>
-      ${p.shelf ? `<div class="sh">Javon ${esc(p.shelf)}</div>` : ""}</div>
-    </div>`; }).join("") : `<div class="empty"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><p>Hech narsa topilmadi</p></div>`;
+      ${p.shelf ? `<div class="sh">Javon ${esc(p.shelf)}</div>` : ""}${window.KP?.elseChip?.(p) || ""}</div>
+    </div>`; }).join("") : `<div class="empty"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><p>Hech narsa topilmadi</p>${q.trim() && S.hideOut && S.outHidden ? `<small>${S.outHidden} ta mos tovar tugagan — <button type="button" class="btn link small" data-showout>ularni ko'rsatish</button></small>` : ""}</div>`;
 }
 $("#grid").addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.classList.contains("prod")) { e.preventDefault(); e.target.click(); } });
 $("#grid").addEventListener("click", (e) => {
   const pn = e.target.closest("[data-pin]"); if (pn) { e.stopPropagation(); return togglePin(Number(pn.dataset.pin)); }
+  const el = e.target.closest("[data-else]"); if (el) { e.stopPropagation(); return window.KP?.openElsewhere?.(Number(el.dataset.else)); }
+  if (e.target.closest("[data-showout]")) return toggleHideOut();
   const b = e.target.closest(".prod"); if (!b) return;
   addToCart(Number(b.dataset.id));
 });
@@ -430,6 +455,7 @@ qEl.addEventListener("input", () => renderGrid(qEl.value));
 qEl.addEventListener("keydown", (e) => {
   if (e.key !== "Enter") return;
   const v = qEl.value.trim(); if (!v) return;
+  if (/^ZS\d{5}$/i.test(v)) { qEl.value = ""; renderGrid(""); return window.KP?.takeCart?.(v); }
   const pid = S.byBarcode.get(v);
   if (pid) { addToCart(pid); qEl.value = ""; renderGrid(""); return; }
   const r = search(v);
@@ -514,6 +540,7 @@ function addToCart(pid, qty = 1) {
   const it = t.items.find((x) => x.product_id === pid);
   if (it) it.qty += qty; else t.items.unshift({ product_id: pid, qty });
   saveTabs(); renderCart(); renderTabs();
+  if (p.qty < (it?.qty ?? qty)) { const h = window.KP?.elseHint?.(pid); if (h) toast(h); }
 }
 
 function renderCart() {
@@ -526,7 +553,7 @@ function renderCart() {
       <div class="sum">${lineDisc(it) ? `<s>${fmt(p.price * it.qty)}</s>${fmt(p.price * it.qty - lineDisc(it))}` : fmt(p.price * it.qty)}
         <button class="disc-b ${lineDisc(it) ? "on" : ""}" data-disc title="Shu tovarga chegirma">${lineDisc(it) ? (it.dkind === "pct" ? "−" + it.dval + "%" : "−" + fmt(lineDisc(it))) : "%"}</button></div>
       <button class="del" data-del aria-label="O'chirish">×</button></div>`;
-  }).join("") || `<div class="empty"><svg viewBox="0 0 24 24"><path d="M3 5v14M7 5v14M11 5v14M14 5v14M18 5v14M21 5v14"/></svg><p>Chek bo'sh</p><small>Tovarni skanerlang yoki chapdan tanlang</small></div>`;
+  }).join("") || `<div class="empty"><svg viewBox="0 0 24 24"><path d="M3 5v14M7 5v14M11 5v14M14 5v14M18 5v14M21 5v14"/></svg><p>Chek bo'sh</p></div>`;
   const tt = tabTotals(t);
   $("#t-sub").textContent = fmt(tt.sub);
   $("#t-disc").textContent = tt.disc ? "−" + fmt(tt.disc) : "0";
@@ -641,7 +668,7 @@ async function openDiscount(itemIdx = null) {
   if (ok === "rm") toast("Chegirmalar olib tashlandi");
 }
 function renderSellers() {
-  $("#seller").innerHTML = `<option value="">—</option>` + S.staff.filter((s) => ["sotuvchi", "kassir", "mudir"].includes(s.role))
+  $("#seller").innerHTML = `<option value="">Maslahatchi —</option>` + S.staff.filter((s) => ["sotuvchi", "kassir", "mudir"].includes(s.role))
     .map((s) => `<option value="${s.user_id}">${esc(s.full_name)}</option>`).join("");
 }
 $("#seller").onchange = (e) => { cur().seller_id = e.target.value; saveTabs(); };
@@ -671,7 +698,7 @@ $("#btn-pay").onclick = openPay;
 function openPay() {
   const t = cur(); if (!t.items.length) return;
   const tt = tabTotals(t);
-  renderPayTypes(); pf.reset(); $("#pay-err").textContent = "";
+  renderPayTypes(); pf.reset(); $("#pay-err").textContent = ""; GIFTS = []; renderGifts();
   $("#pay-total").textContent = fmt(tt.total);
   const r = S.shift?.usd_rate;
   $("#pay-total-usd").textContent = r ? `≈ $${(tt.total / r).toFixed(2)} · kurs ${fmt(r)}` : "Dollar kursi qo'yilmagan";
@@ -680,17 +707,46 @@ function openPay() {
   const nasiyaOk = can("rahbar", "mudir") || (can("kassir") && S.settings.nasiya_kassir !== false && S.settings.nasiya_kassir !== "false");
   $("#nasiya-wrap").hidden = !(nasiyaOk && t.customer);
   $("#nasiya-hint").hidden = !(nasiyaOk && !t.customer);
-  const quick = [tt.total, Math.ceil(tt.total / 10000) * 10000, Math.ceil(tt.total / 50000) * 50000, Math.ceil(tt.total / 100000) * 100000];
-  $("#pay-quick").innerHTML = [...new Set(quick)].map((v) => `<button type="button" class="btn" data-v="${v}">Naqd ${fmt(v)}</button>`).join("");
+  payQuick(tt.total - tt.avans);
   calcPay(); dlg.showModal(); pf.naqd.focus();
+}
+function payQuick(sum) {
+  const quick = sum > 0 ? [sum, Math.ceil(sum / 10000) * 10000, Math.ceil(sum / 50000) * 50000, Math.ceil(sum / 100000) * 100000] : [];
+  $("#pay-quick").innerHTML = [...new Set(quick)].map((v) => `<button type="button" class="btn" data-v="${v}">Naqd ${fmt(v)}</button>`).join("");
 }
 $("#pay-quick").addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
   pf.naqd.value = b.dataset.v;
   calcPay();
 });
+// sovg'a sertifikati bilan to'lash (bir nechta kod bo'lishi mumkin)
+let GIFTS = [];
+function renderGifts() {
+  $("#pay-gift-list").innerHTML = GIFTS.map((g, i) => `<span class="gift-chip">🎁 ${esc(g.code)} · <b>${fmt(g.amount)}</b>
+    <small>(qoldiq ${fmt(g.balance - g.amount)})</small><button type="button" data-gx="${i}" aria-label="Olib tashlash">✕</button></span>`).join("");
+}
+$("#pay-gift-list").addEventListener("click", (e) => { const b = e.target.closest("[data-gx]"); if (!b) return; GIFTS.splice(Number(b.dataset.gx), 1); renderGifts(); payQuick(calcPay().rem); });
+$("#pay-gift-add").onclick = async () => {
+  if (TRAINING) return toast("O'quv rejimida sertifikat ishlatilmaydi", true);
+  const rem = calcPay().rem; if (rem <= 0) return toast("To'lanadigan summa qolmadi", true);
+  const g = await modal({ title: "Sovg'a sertifikati", ok: "Qo'llash",
+    body: `<label>Sertifikat kodi (skanerlang yoki yozing)<span class="row gap"><input name="v" class="grow pc-code" placeholder="SG…" autocomplete="off" autocapitalize="characters" autofocus>
+      <button type="button" class="btn" id="gc-cam">Kamera</button></span></label><div id="gc-res"></div>`,
+    onOpen: (f) => { $("#gc-cam").onclick = () => window.KP?.openScanner?.((c) => { f.v.value = c; f.requestSubmit(); return true; }); },
+    onOk: async (f) => {
+      const code = f.v.value.trim().toUpperCase(); if (!code) throw new Error("Kodni kiriting");
+      if (GIFTS.some((x) => x.code === code)) throw new Error("Bu sertifikat allaqachon qo'shilgan");
+      const { data, error } = await sb.rpc("gift_check", { p_code: code }); if (error) throw error;
+      return data;
+    } });
+  if (!g) return;
+  const amount = Math.min(Number(g.balance), calcPay().rem);
+  GIFTS.push({ code: g.code, balance: Number(g.balance), amount });
+  renderGifts(); payQuick(calcPay().rem);
+  toast(`Sertifikat: ${fmt(amount)} so'm yechiladi` + (g.balance > amount ? `, ${fmt(g.balance - amount)} so'm qoladi` : ""));
+};
 const activeTypes = () => S.payTypes.filter((t) => t.active);
-const typeName = (code) => ({ naqd: "Naqd", usd: "Dollar", ball: "Ball", nasiya: "Qarzga", qarz: "Qarzdan" })[code]
+const typeName = (code) => ({ naqd: "Naqd", usd: "Dollar", ball: "Ball", nasiya: "Qarzga", qarz: "Qarzdan", sertifikat: "Sertifikat", avans: "Avans" })[code]
   || S.payTypes.find((t) => t.code === code)?.name || code;
 function renderPayTypes() {
   $("#pay-types").innerHTML = activeTypes().map((t) => `<label>${esc(t.name)} (so'm)
@@ -722,13 +778,15 @@ function calcPay() {
   const ball = Math.min(n("ball"), t.customer?.points || 0), nasiya = n("nasiya");
   const usdGiven = n("usd"), naqdGiven = n("naqd");
   const avans = tabTotals(t).avans;
-  const rem = total - avans - typedSum - ball - nasiya;
+  const giftSum = GIFTS.reduce((a, g) => a + g.amount, 0);
+  const rem = total - avans - giftSum - typedSum - ball - nasiya;
   const usdVal = Math.round(usdGiven * rate);
   const usdAmt = Math.max(0, Math.min(usdVal, rem));
   const naqdAmt = Math.max(0, rem - usdAmt);
   const left = rem - usdVal - naqdGiven;
   const pays = [];
   if (avans) pays.push({ method: "avans", amount_uzs: avans });
+  GIFTS.forEach((g) => pays.push({ method: "sertifikat", amount_uzs: g.amount, code: g.code }));
   pays.push(...typed);
   if (ball) pays.push({ method: "ball", amount_uzs: ball });
   if (nasiya) pays.push({ method: "nasiya", amount_uzs: nasiya });
@@ -760,8 +818,8 @@ pf.addEventListener("submit", async (e) => {
     if (error) throw error;
     finishSale(snapshot, c, data?.id, data?.points_added, data?.rate_token);
   } catch (err) {
-    if (isNetErr(err) && (payload.promo_code || payload.reservation_id)) {
-      $("#pay-err").textContent = "Internet yo'q: promo-kod va bron bilan sotish uchun internet kerak"; $("#pay-ok").disabled = false;
+    if (isNetErr(err) && (payload.promo_code || payload.reservation_id || GIFTS.length)) {
+      $("#pay-err").textContent = "Internet yo'q: promo-kod, bron va sertifikat bilan sotish uchun internet kerak"; $("#pay-ok").disabled = false;
     } else if (isNetErr(err)) {
       enqueue(payload); finishSale(snapshot, c, null, 0);
       toast("Internet yo'q — chek navbatga qo'yildi, keyin avtomatik yuboriladi");
@@ -900,11 +958,13 @@ async function loadSmena() {
 function fillIncMethods() { $("#inc-form").method.innerHTML = moneyMethods().map((m) => `<option value="${m.code}">${esc(m.name)}</option>`).join(""); }
 $("#inc-form").addEventListener("change", (e) => {
   if (e.target.name !== "category") return; const q = e.target.value === "qarz";
-  $("#inc-form .inc-money").hidden = q; $("#inc-btn").textContent = q ? "Mijozni tanlash va qarzni olish" : "Kirimni saqlash";
+  const g = e.target.value === "sertifikat";
+  $("#inc-form .inc-money").hidden = q || g; $("#inc-btn").textContent = q ? "Mijozni tanlash va qarzni olish" : g ? "Sertifikat sotish oynasini ochish" : "Kirimni saqlash";
 });
 $("#inc-form").addEventListener("submit", async (e) => {
   e.preventDefault(); const f = e.target; if (!needShift()) return;
   if (f.category.value === "qarz") return $("#btn-debt").click();
+  if (f.category.value === "sertifikat") return $("#btn-gift").click();
   const amount = Number(f.amount.value); if (!(amount > 0)) return toast("Summani kiriting", true);
   const ok = await uiConfirm("", { title: "Kassaga kirim", html: `<b>${fmt(amount)} so'm</b> · ${esc(typeName(f.method.value))}<br>${esc(f.category.value)}${f.note.value ? " — " + esc(f.note.value) : ""}`, ok: "Saqlash" });
   if (!ok) return;
@@ -1531,7 +1591,7 @@ $("#side-tg").onclick = () => {
 // app2.js (ombor, mijozlar, tahlil, shablon) uchun ichki funksiyalar
 window.KP = Object.assign(window.KP || {}, { S, sb, $, $$, esc, fmt, toast, errText, uuid, can, cur, saveTabs, renderCart, renderTabs, newTab,
   tabTotals, typeName, activeTypes, moneyMethods, openD2, d2, todayStr, ensureFilials, initDates, fval, dt, needShift, printSlip, printArea, search, modal, uiConfirm, uiPrompt, uiAlert, pickCustomer, normPhone, lineDisc,
-  closeTab, goPage, addToCart, loadCatalog, openReceipt, openDebt, switchTab, MAX_TABS, renderGrid: () => renderGrid(qEl.value), getFilials: () => FILIALS });
+  closeTab, goPage, addToCart, loadCatalog, setCustomer, renderGrid0: () => renderGrid(qEl.value), openReceipt, openDebt, switchTab, MAX_TABS, renderGrid: () => renderGrid(qEl.value), getFilials: () => FILIALS });
 
 // ---------------- klaviatura ----------------
 document.addEventListener("keydown", (e) => {

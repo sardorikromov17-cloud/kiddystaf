@@ -117,7 +117,7 @@ $("#btn-promo").onclick = async () => {
   const res = await K.modal({ title: "Promo-kod", ok: "Qo'llash",
     body: `<p class="muted small">Kiddy TV yulduzlari, tug'ilgan kun tabrigi yoki aksiya kodi. Chek summasi: <b>${fmt(base)} so'm</b></p>
       <div class="pc-row"><input name="code" class="pc-code" placeholder="KOD" value="${esc(t.promo?.code || "")}" autocomplete="off" autocapitalize="characters" autofocus>
-        <button type="button" class="btn" id="pc-check">Tekshirish</button></div>
+        <button type="button" class="btn" id="pc-check">Tekshirish</button><button type="button" class="btn" id="pc-cam" title="Kiddy TV kupon QR-kodini skanerlash">Kamera</button></div>
       <div id="pc-res"></div>
       ${t.promo ? `<button type="button" class="btn link" id="pc-rm">Promo-kodni olib tashlash (${esc(t.promo.code)})</button>` : ""}`,
     onOpen: (f, finish) => {
@@ -132,6 +132,13 @@ $("#btn-promo").onclick = async () => {
         return data;
       };
       $("#pc-check").onclick = check;
+      // Kiddy TV kuponidagi QR: matn yoki havola ichidan kodni ajratib oladi
+      $("#pc-cam").onclick = () => openScanner((raw) => {
+        let c = String(raw || "").trim();
+        try { const u = new URL(c); c = u.searchParams.get("code") || u.searchParams.get("c") || u.pathname.split("/").filter(Boolean).pop() || c; } catch { /* oddiy matn */ }
+        const m = c.toUpperCase().match(/[A-Z0-9-]{4,20}/); if (!m) return;
+        f.code.value = m[0]; check(); return true;
+      });
       f.code.oninput = () => { f.code.value = f.code.value.toUpperCase(); checked = null; $("#pc-res").innerHTML = ""; };
       $("#pc-rm")?.addEventListener("click", () => finish("rm"));
       f._check = check;
@@ -140,7 +147,18 @@ $("#btn-promo").onclick = async () => {
     onOk: async (f) => { const d = checked || (await f._check()); if (!d) throw new Error("Avval to'g'ri kod kiriting"); return d; } });
   if (!res) return;
   if (res === "rm") t.promo = null;
-  else { t.promo = { code: res.code, kind: res.kind, value: Number(res.value) }; toast(`Promo-kod qo'llandi: −${fmt(res.discount)}`); }
+  else {
+    t.promo = { code: res.code, kind: res.kind, value: Number(res.value), source: res.source };
+    toast(`Promo-kod qo'llandi: −${fmt(res.discount)}`);
+    // shaxsiy kupon (Kiddy TV, tug'ilgan kun): chekka kupon egasi avtomatik tanlanadi
+    if (res.customer_id && t.customer?.id !== res.customer_id) {
+      const { data: c } = await sb.from("customers").select("id,full_name,phone,points,debt,level").eq("id", res.customer_id).maybeSingle();
+      if (c) {
+        if (t.customer && !(await K.uiConfirm("", { title: "Kupon egasi boshqa", ok: "Kupon egasini tanlash", html: `Bu kupon <b>${esc(c.full_name || c.phone)}</b> ga tegishli. Chekdagi mijoz uning o'rniga almashtirilsinmi?` }))) { t.promo = null; }
+        else { K.setCustomer(c); toast(`Kupon egasi tanlandi: ${c.full_name || c.phone}`); }
+      }
+    }
+  }
   K.saveTabs(); K.renderCart(); K.renderTabs();
 };
 $("#promo-x").onclick = () => { const t = K.cur(); t.promo = null; K.saveTabs(); K.renderCart(); K.renderTabs(); };
@@ -263,7 +281,7 @@ async function openCustomer(id) {
   };
 }
 async function loadReservations() {
-  const { data, error } = await sb.from("reservations").select("id,created_at,due_date,prepaid,status,filial_id,note,customers(full_name,phone),reservation_items(name,qty,price)")
+  const { data, error } = await sb.from("reservations").select("id,created_at,due_date,expires_at,from_filial,prepaid,status,filial_id,note,customers(full_name,phone),reservation_items(name,qty,price)")
     .eq("status", "active").order("due_date");
   const box = $("#mj-bron");
   if (error) return (box.innerHTML = `<p class="err">${esc(errText(error))}</p>`);
@@ -273,7 +291,7 @@ async function loadReservations() {
       <td>${esc(r.customers?.full_name || "")}<br><small>${esc(r.customers?.phone || "")}</small></td>
       <td><small>${r.reservation_items.map((i) => `${esc(i.name)} ×${fmt(i.qty)}`).join("<br>")}</small>${r.note ? `<br><small class="muted">${esc(r.note)}</small>` : ""}</td>
       <td class="r">${fmt(tot)}</td><td class="r">${fmt(r.prepaid)}</td>
-      <td>${r.due_date ? `<span class="badge ${r.due_date < today ? "red" : ""}">${r.due_date}</span>` : ""}</td>
+      <td>${r.expires_at ? `<span class="badge orange" title="Boshqa filialdan band qilingan — muddat o'tsa avtomatik bekor bo'ladi">${esc(K.dt(r.expires_at))} gacha</span>` : r.due_date ? `<span class="badge ${r.due_date < today ? "red" : ""}">${r.due_date}</span>` : ""}</td>
       <td class="row gap">${r.filial_id === filialId() ? `<button class="btn primary" data-rcart="${r.id}">Sotish</button>` : `<span class="muted small">boshqa filial</span>`}
         <button class="btn" data-rcancel="${r.id}" data-prepaid="${r.prepaid}">Bekor</button></td></tr>`; }).join("")}</table>`
     : `<p class="muted">Faol bron yo'q</p>`;
@@ -451,7 +469,8 @@ async function openScanner(onCode) {
   const ov = document.createElement("div"); ov.className = "scan-ov";
   ov.innerHTML = `<div class="scan-box"><video playsinline muted></video><div class="scan-line"></div>
     <div class="scan-bar"><span class="scan-last">Shtrix-kodni ramkaga to'g'rilang</span><button type="button" class="btn" data-x>Yopish</button></div></div>`;
-  document.body.appendChild(ov);
+  // ochiq oyna (dialog) ustida ko'rinishi uchun o'sha oynaning ichiga qo'yiladi
+  ([...document.querySelectorAll("dialog[open]")].pop() || document.body).appendChild(ov);
   const video = ov.querySelector("video"), last = ov.querySelector(".scan-last");
   let stream, stop = false, zr, raf;
   const seen = new Map();
@@ -463,7 +482,7 @@ async function openScanner(onCode) {
     last.classList.toggle("bad", !p);
     try { navigator.vibrate?.(p ? 60 : [40, 60, 40]); } catch {}
     if (p) beep();
-    onCode(code);
+    if (onCode(code) === true) close();
   };
   const close = () => { stop = true; cancelAnimationFrame(raf); try { zr?.reset(); } catch {} stream?.getTracks().forEach((t) => t.stop()); ov.remove(); document.removeEventListener("keydown", esc_); };
   const esc_ = (e) => { if (e.key === "Escape") close(); };
@@ -617,6 +636,7 @@ function renderLabels() {
   if (!labelsInit) {
     labelsInit = true;
     productPicker("#yl-q", "#yl-sugg", (p) => { const x = LABELS.find((i) => i.id === p.id); if (x) x.n++; else LABELS.push({ id: p.id, n: 1 }); renderLabels(); });
+    camButton("#yl-q", "Kamera bilan tovar qo'shish"); ylInfo();
   }
   $("#yl-items").innerHTML = LABELS.length ? `<tr><th>Tovar</th><th class="r">Narx</th><th>Nechta</th><th></th></tr>` + LABELS.map((l, k) => { const p = S.products.get(l.id);
     return `<tr><td>${esc(p?.name)}</td><td class="r">${p?.price != null ? fmt(p.price) : "<b style='color:var(--red)'>narx yo'q</b>"}</td>
@@ -625,12 +645,29 @@ function renderLabels() {
 }
 $("#yl-items").addEventListener("input", (e) => { if (e.target.dataset.yln) LABELS[e.target.dataset.yln].n = Math.max(1, Number(e.target.value) || 1); });
 $("#yl-items").addEventListener("click", (e) => { const b = e.target.closest("[data-ylrm]"); if (b) { LABELS.splice(Number(b.dataset.ylrm), 1); renderLabels(); } });
+// avtomatik ro'yxatlar: yorlig'i eskirgan (oxirgi chop etilgan narxdan farqli yoki hech chop etilmagan), yangi kelgan, narxi o'zgargan
+const YL_NAMES = { stale: "Yorlig'i eskirgan", new: "Yangi kelganlar", changed: "Narxi o'zgarganlar" };
 $("#yl-low").onclick = async () => {
-  const since = new Date(Date.now() - 7 * 864e5).toISOString();
-  const { data } = await sb.from("store_prices").select("product_id").eq("filial_id", filialId()).gte("updated_at", since).limit(500);
-  (data || []).forEach((r) => { if (!LABELS.find((l) => l.id === r.product_id)) LABELS.push({ id: r.product_id, n: 1 }); });
-  renderLabels(); toast(`${data?.length || 0} ta tovar qo'shildi`);
+  const kind = $("#yl-auto").value; if (!kind) return toast("Avtomatik ro'yxatni tanlang", true);
+  const { data, error } = await sb.rpc("labels_due", { p_kind: kind, p_days: 7 });
+  if (error) return toast(errText(error), true);
+  let n = 0;
+  (data || []).forEach((r) => { if (S.products.has(r.product_id) && !LABELS.find((l) => l.id === r.product_id)) { LABELS.push({ id: r.product_id, n: 1 }); n++; } });
+  renderLabels(); ylInfo();
+  toast(data?.length ? `${YL_NAMES[kind]}: ${n} ta tovar qo'shildi` : `${YL_NAMES[kind]}: ro'yxat bo'sh 👍`);
 };
+async function ylInfo() {
+  const { data } = await sb.rpc("labels_due", { p_kind: "stale", p_days: 7 });
+  const n = data?.length || 0;
+  $("#yl-info").innerHTML = n ? `<span>Do'konda yorlig'i eskirgan tovarlar: <b>${n >= 3000 ? "3000+" : n}</b> ta.</span>${can("rahbar", "mudir") ? ` <button type="button" class="btn link small" id="yl-markall">Hozirgi yorliqlar to'g'ri — hammasini chop etilgan deb belgilash</button>` : ""}`
+    : `<span>Hamma yorliqlar joriy narxda ✓</span>`;
+}
+$("#yl-info").addEventListener("click", async (e) => {
+  if (e.target.id !== "yl-markall") return;
+  if (!(await K.uiConfirm("", { title: "Yorliqlarni belgilash", ok: "Belgilash", html: "Do'kondagi hamma tovar yorlig'i hozirgi narxda deb belgilanadi. Bundan keyin faqat narxi o'zgargan va yangi kelgan tovarlar «Yorlig'i eskirgan» ro'yxatiga tushadi." }))) return;
+  const { data, error } = await sb.rpc("labels_mark_all"); if (error) return toast(errText(error), true);
+  toast(`${fmt(data)} ta tovar belgilandi`); ylInfo();
+});
 // yorliq o'lchami: tanlov va o'zim kiritgan o'lcham eslab qolinadi
 try { const sv = JSON.parse(localStorage.getItem("kp_lbl") || "{}"); if (sv.size) $("#yl-size").value = sv.size; if (sv.w) $("#yl-w").value = sv.w; if (sv.h) $("#yl-h").value = sv.h; } catch { /* yo'q */ }
 const lblSave = () => { $("#yl-custom").hidden = $("#yl-size").value !== "custom"; try { localStorage.setItem("kp_lbl", JSON.stringify({ size: $("#yl-size").value, w: $("#yl-w").value, h: $("#yl-h").value })); } catch { /* yo'q */ } };
@@ -661,6 +698,11 @@ $("#yl-print").onclick = async () => {
   $("#print-area").innerHTML = `<style>@page{size:${page};margin:${size === "A4" ? "8mm" : "0"}}${extra}</style><div class="labels ${cls}">${cards}</div>`;
   $("#print-area").classList.add("lbl-mode");
   setTimeout(() => { K.printArea(); setTimeout(() => $("#print-area").classList.remove("lbl-mode"), 2500); }, 100);
+  // chop etilgan narx eslab qolinadi — keyingi safar «Yorlig'i eskirgan» ro'yxatiga faqat narxi o'zgarganlar tushadi
+  if (!S.training) {
+    const { error } = await sb.rpc("labels_mark", { p_items: list.map(({ p }) => ({ product_id: p.id, price: p.price })) });
+    if (!error) { LABELS = []; renderLabels(); ylInfo(); }
+  }
 };
 
 // ================= CHEK (shablon bilan) =================
@@ -1004,6 +1046,34 @@ K.adminHooks.tahlil = async () => {
 };
 $("#th-f").addEventListener("submit", (e) => { e.preventDefault(); loadTahlil(); });
 $("#th-xls").onclick = () => segVal("#th-seg") === "kam" ? poExport("xls") : exportTables("Tahlil " + segVal("#th-seg"), $$("#th-out table").map((el, i) => ({ el, name: i ? "Batafsil" : segVal("#th-seg") })));
+let ABC_F = null;
+$("#th-out").addEventListener("change", (e) => { const s2 = e.target.closest("[data-abf]"); if (!s2) return; ABC_F[s2.dataset.abf] = s2.value; loadTahlil(); });
+// soatlar bo'yicha savdo: hafta kuni × soat issiqlik xaritasi
+const DOW = ["Du", "Se", "Ch", "Pa", "Ju", "Sh", "Ya"];
+async function renderHours(out, f) {
+  const { data, error } = await sb.rpc("hourly_report", { p_from: f.from, p_to: f.to, p_filial: f.filial });
+  if (error) return (out.innerHTML = `<p class="err">${esc(errText(error))}</p>`);
+  if (!data.length) return (out.innerHTML = `<p class="muted">Bu davrda sotuv yo'q</p>`);
+  const hrs = data.map((x) => x.hour); const h0 = Math.min(8, ...hrs), h1 = Math.max(21, ...hrs);
+  const cell = new Map(data.map((x) => [x.dow + "_" + x.hour, x]));
+  const byH = {}, byD = {}; data.forEach((x) => { (byH[x.hour] ||= { n: 0, s: 0 }); byH[x.hour].n += Number(x.receipts); byH[x.hour].s += Number(x.sales);
+    (byD[x.dow] ||= { n: 0, s: 0 }); byD[x.dow].n += Number(x.receipts); byD[x.dow].s += Number(x.sales); });
+  const mx = Math.max(...data.map((x) => Number(x.receipts)));
+  const tot = data.reduce((a, x) => a + Number(x.receipts), 0);
+  const topH = Object.entries(byH).sort((a, b) => b[1].n - a[1].n).slice(0, 3).map(([h, v]) => `${h}:00–${+h + 1}:00 (${v.n} chek)`);
+  const topD = Object.entries(byD).sort((a, b) => b[1].s - a[1].s)[0];
+  const quiet = Object.entries(byH).filter(([h]) => h >= 10 && h <= 20).sort((a, b) => a[1].n - b[1].n).slice(0, 2).map(([h]) => `${h}:00`);
+  const hours = Array.from({ length: h1 - h0 + 1 }, (_, i) => h0 + i);
+  out.innerHTML = `<div class="kv cards"><div><span class="muted">Eng gavjum soatlar</span><b>${topH[0] || "—"}</b><small class="muted">${topH.slice(1).join(" · ")}</small></div>
+      <div><span class="muted">Eng yaxshi kun</span><b>${topD ? DOW[topD[0] - 1] : "—"}</b><small class="muted">${topD ? fmt(topD[1].s) + " so'm" : ""}</small></div>
+      <div><span class="muted">Jami cheklar</span><b>${fmt(tot)}</b><small class="muted">Tinch soatlar: ${quiet.join(", ") || "—"} — tokcha terish, inventarizatsiya uchun qulay</small></div></div>
+    <div class="hm-wrap"><table class="tbl hm"><tr><th></th>${hours.map((h) => `<th class="c">${h}</th>`).join("")}<th class="r">Cheklar</th><th class="r">Savdo</th></tr>
+      ${DOW.map((d, i) => `<tr><th>${d}</th>${hours.map((h) => { const x = cell.get(i + 1 + "_" + h); const n = Number(x?.receipts || 0);
+        return `<td class="c" style="background:${n ? `rgba(84,98,169,${(0.12 + 0.88 * n / mx).toFixed(2)})` : "transparent"};color:${n / mx > 0.55 ? "#fff" : "inherit"}" title="${d} ${h}:00 — ${n} chek, ${fmt(x?.sales || 0)} so'm">${n || ""}</td>`; }).join("")}
+        <td class="r">${fmt(byD[i + 1]?.n || 0)}</td><td class="r">${fmt(byD[i + 1]?.s || 0)}</td></tr>`).join("")}
+      <tr><th>Jami</th>${hours.map((h) => `<td class="c"><b>${byH[h]?.n || ""}</b></td>`).join("")}<td class="r"><b>${fmt(tot)}</b></td><td class="r"><b>${fmt(Object.values(byD).reduce((a, x) => a + x.s, 0))}</b></td></tr></table></div>
+    <p class="muted small">Katakchadagi son — shu kun va soatdagi cheklar soni (rangi qanchalik to'q bo'lsa, xaridor shuncha ko'p). Gavjum soatlarga ko'proq kassir va maslahatchi qo'ying.</p>`;
+}
 async function loadTahlil() {
   const v = segVal("#th-seg"), f = K.fval($("#th-f")), out = $("#th-out");
   $$(".th-date").forEach((l) => (l.hidden = ["kam", "olik", "buyurtma"].includes(v)));
@@ -1019,12 +1089,18 @@ async function loadTahlil() {
       ${data.length ? `<table class="tbl"><tr><th>Tovar</th><th>Filial</th><th class="r">Qoldiq</th><th>Oxirgi sotuv</th><th class="r">Kun</th>${R ? `<th class="r">Tannarx</th>` : ""}<th class="r">Narxda</th></tr>
       ${data.map((x) => `<tr><td>${esc(x.name)}</td><td>${esc(x.filial)}</td><td class="r">${fmt(x.qty)}</td><td>${x.last_sale ? K.dt(x.last_sale) : "hech qachon"}</td><td class="r">${x.days}</td>
         ${R ? `<td class="r">${fmt(x.cost_sum)}</td>` : ""}<td class="r">${fmt(x.price_sum)}</td></tr>`).join("")}</table>` : `<p class="muted">Yo'q 👍</p>`}`;
+  } else if (v === "soat") {
+    return renderHours(out, f);
   } else if (v === "abc") {
-    const { data, error } = await sb.rpc("abc_report", { p_from: f.from, p_to: f.to, p_filial: f.filial }); if (error) return err(error);
+    const { data: all, error } = await sb.rpc("abc_report", { p_from: f.from, p_to: f.to, p_filial: f.filial }); if (error) return err(error);
+    const uniq = (k) => [...new Set(all.map((x) => x[k]).filter(Boolean))].sort();
+    const ABF = (ABC_F ||= { brand: "", grp: "", category: "" });
+    const data = all.filter((x) => (!ABF.brand || x.brand === ABF.brand) && (!ABF.grp || x.grp === ABF.grp) && (!ABF.category || x.category === ABF.category));
+    const opt = (k, nm) => `<label>${nm}<select data-abf="${k}"><option value="">Hammasi</option>${uniq(k).map((o) => `<option ${ABF[k] === o ? "selected" : ""}>${esc(o)}</option>`).join("")}</select></label>`;
     const cnt = (c) => data.filter((x) => x.cls === c); const s = (a) => a.reduce((t, x) => t + Number(x.revenue), 0);
-    out.innerHTML = `<div class="kv cards">${["A", "B", "C"].map((c) => `<div><span class="muted">${c} guruh</span><b>${cnt(c).length} ta tovar</b><small class="muted">${fmt(s(cnt(c)))} so'm · ${{ A: "daromadning 80%i — doim bo'lsin", B: "keyingi 15%", C: "oxirgi 5% — kamaytirish mumkin" }[c]}</small></div>`).join("")}</div>
-      <table class="tbl"><tr><th>Guruh</th><th>Tovar</th><th class="r">Soni</th><th class="r">Daromad</th>${R ? `<th class="r">Foyda</th>` : ""}<th class="r">Ulush %</th><th class="r">Jamlanma %</th></tr>
-      ${data.map((x) => `<tr><td><span class="badge ${x.cls === "A" ? "green" : x.cls === "B" ? "blue" : ""}">${x.cls}</span></td><td>${esc(x.name)}</td><td class="r">${fmt(x.qty)}</td>
+    out.innerHTML = `<div class="frow abc-f">${opt("brand", "Firma")}${opt("grp", "Guruh")}${opt("category", "Kategoriya")}</div><div class="kv cards">${["A", "B", "C"].map((c) => `<div><span class="muted">${c} guruh</span><b>${cnt(c).length} ta tovar</b><small class="muted">${fmt(s(cnt(c)))} so'm · ${{ A: "daromadning 80%i — doim bo'lsin", B: "keyingi 15%", C: "oxirgi 5% — kamaytirish mumkin" }[c]}</small></div>`).join("")}</div>
+      <table class="tbl"><tr><th>Guruh</th><th>Tovar</th><th>Firma</th><th>Kategoriya</th><th class="r">Soni</th><th class="r">Daromad</th>${R ? `<th class="r">Foyda</th>` : ""}<th class="r">Ulush %</th><th class="r">Jamlanma %</th></tr>
+      ${data.map((x) => `<tr><td><span class="badge ${x.cls === "A" ? "green" : x.cls === "B" ? "blue" : ""}">${x.cls}</span></td><td>${esc(x.name)}</td><td><small>${esc(x.brand || "")}</small></td><td><small>${esc(x.category || "")}</small></td><td class="r">${fmt(x.qty)}</td>
         <td class="r">${fmt(x.revenue)}</td>${R ? `<td class="r">${fmt(x.profit)}</td>` : ""}<td class="r">${x.share}</td><td class="r">${x.cum_share}</td></tr>`).join("")}</table>`;
   } else if (v === "kamomad") {
     const { data, error } = await sb.rpc("shift_history", { p_from: f.from, p_to: f.to, p_filial: f.filial }); if (error) return err(error);
@@ -1078,3 +1154,6 @@ $("#ktv-key").onclick = async () => {
 };
 
 // ================= sotuvdan keyin: baho uchun token chekka tushadi (app.js finishSale) =================
+
+// app3.js uchun umumiy yordamchilar
+Object.assign(K, { loadScript, QR_URL, BC_URL, qrData, productPicker, exportTables, segVal, camButton, filialId });
