@@ -532,15 +532,35 @@ function switchTab(i) {
   S.active = i; saveTabs(); renderTabs(); renderCart(); qEl.focus();
 }
 
-function addToCart(pid, qty = 1) {
+// Qoldiqdan ortiq sotishga yo'l qo'ymaslik: kassir uchun qat'iy chek, mudir/rahbar tasdiq bilan sota oladi
+async function allowQty(t, pid, want) {
+  const p = S.products.get(pid); if (!p || t.reservation) return want;
+  const have = Math.max(0, Number(p.qty) || 0);
+  if (want <= have) return want;
+  const it = t.items.find((x) => x.product_id === pid);
+  if (it?.over && want <= it.over) return want;
+  const hint = window.KP?.elseHint?.(pid) || "";
+  if (can("rahbar", "mudir")) {
+    const ok = await uiConfirm("", { title: "Qoldiq yetarli emas", ok: `Baribir ${fmt(want)} ta sotish`, danger: true,
+      html: `<b>${esc(p.name)}</b><br>Bazada qoldiq: <b>${fmt(have)}</b> ta, siz <b>${fmt(want)}</b> ta sotmoqchisiz.<br><span class="muted small">Davom etsangiz, ombor hisobi minusga ketadi va bu jurnalga yoziladi. Avval tovar sonini tekshiring.</span>${hint ? `<br><span class="small">${esc(hint)}</span>` : ""}` });
+    if (ok) { if (it) it.over = want; return want; }
+  } else {
+    toast(have ? `"${p.name}": qoldiqda faqat ${fmt(have)} ta bor` : `"${p.name}" tugagan — qoldiq 0. ${hint}`, true);
+  }
+  return have;
+}
+async function addToCart(pid, qty = 1) {
   const p = S.products.get(pid);
   if (!p) return;
   if (p.price == null) return toast(`"${p.name}" uchun do'kon narxi qo'yilmagan`, true);
   const t = cur();
-  const it = t.items.find((x) => x.product_id === pid);
-  if (it) it.qty += qty; else t.items.unshift({ product_id: pid, qty });
+  let it = t.items.find((x) => x.product_id === pid);
+  const want = (it?.qty || 0) + qty;
+  const ok = await allowQty(t, pid, want);
+  if (ok <= (it?.qty || 0)) return;
+  it = t.items.find((x) => x.product_id === pid);
+  if (it) it.qty = ok; else { t.items.unshift({ product_id: pid, qty: ok }); if (ok > Math.max(0, p.qty)) t.items[0].over = ok; }
   saveTabs(); renderCart(); renderTabs();
-  if (p.qty < (it?.qty ?? qty)) { const h = window.KP?.elseHint?.(pid); if (h) toast(h); }
 }
 
 function renderCart() {
@@ -584,15 +604,20 @@ $("#cart").addEventListener("click", (e) => {
   const t = cur(); const it = t.items[Number(row.dataset.i)];
   if (e.target.closest("[data-disc]")) return openDiscount(Number(row.dataset.i));
   if (e.target.closest("[data-del]")) t.items.splice(Number(row.dataset.i), 1);
-  else if (e.target.dataset.d) { it.qty += Number(e.target.dataset.d); if (it.qty <= 0) t.items.splice(Number(row.dataset.i), 1); }
+  else if (e.target.dataset.d) {
+    const d = Number(e.target.dataset.d);
+    if (d > 0) { allowQty(t, it.product_id, it.qty + d).then((n) => { it.qty = Math.max(n, 1); saveTabs(); renderCart(); renderTabs(); }); return; }
+    it.qty += d; if (it.qty <= 0) t.items.splice(Number(row.dataset.i), 1);
+  }
   else return;
   saveTabs(); renderCart(); renderTabs();
 });
 $("#cart").addEventListener("change", (e) => {
   const row = e.target.closest(".ci"); if (!row || e.target.tagName !== "INPUT") return;
   const n = Number(e.target.value);
-  const t = cur(); if (n > 0) t.items[Number(row.dataset.i)].qty = n; else t.items.splice(Number(row.dataset.i), 1);
-  saveTabs(); renderCart(); renderTabs();
+  const t = cur(); const it = t.items[Number(row.dataset.i)];
+  if (!(n > 0)) { t.items.splice(Number(row.dataset.i), 1); saveTabs(); renderCart(); renderTabs(); return; }
+  allowQty(t, it.product_id, n).then((m) => { if (m > 0) it.qty = m; else t.items.splice(t.items.indexOf(it), 1); saveTabs(); renderCart(); renderTabs(); });
 });
 $("#btn-clear").onclick = async () => {
   const t = cur(); if (!t.items.length) return toast("Chek allaqachon bo'sh");
@@ -808,7 +833,7 @@ pf.addEventListener("submit", async (e) => {
   const payload = {
     client_uuid: t.uuid, shift_id: S.shift.id, customer_id: t.customer?.id ?? null, seller_id: t.seller_id || null,
     discount: tabTotals(t).disc, points_used: c.ball, promo_code: t.promo?.code ?? null, reservation_id: t.reservation?.id ?? null,
-    items: t.items.map((i) => ({ product_id: i.product_id, qty: i.qty })), payments: c.pays,
+    items: t.items.map((i) => ({ product_id: i.product_id, qty: i.qty, ...(i.over ? { over: true } : {}) })), payments: c.pays,
   };
   $("#pay-ok").disabled = true;
   const tt0 = tabTotals(t);
@@ -821,7 +846,7 @@ pf.addEventListener("submit", async (e) => {
     if (isNetErr(err) && (payload.promo_code || payload.reservation_id || GIFTS.length)) {
       $("#pay-err").textContent = "Internet yo'q: promo-kod, bron va sertifikat bilan sotish uchun internet kerak"; $("#pay-ok").disabled = false;
     } else if (isNetErr(err)) {
-      enqueue(payload); finishSale(snapshot, c, null, 0);
+      enqueue({ ...payload, offline: true }); finishSale(snapshot, c, null, 0);
       toast("Internet yo'q — chek navbatga qo'yildi, keyin avtomatik yuboriladi");
     } else {
       $("#pay-err").textContent = errText(err); $("#pay-ok").disabled = false;
