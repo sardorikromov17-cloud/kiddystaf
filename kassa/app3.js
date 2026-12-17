@@ -273,11 +273,23 @@ K.afterStart = () => {
   const nav = document.querySelector("#nav-train");
   if (!nav) return;
   const b = document.createElement("button");
-  b.type = "button"; b.className = "nav"; b.id = "nav-install"; b.hidden = true;
+  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  b.type = "button"; b.className = "nav"; b.id = "nav-install"; b.hidden = !!standalone;
   b.title = "Kassani shu kompyuterga ilova qilib o'rnatish — ish stolida belgisi bo'ladi, internetsiz ham ochiladi";
   b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 19h16"/></svg><span>O'rnatish</span>`;
   nav.insertAdjacentElement("beforebegin", b);
-  addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); ev = e; b.hidden = false; });
+  addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); ev = e; b.hidden = false; b.classList.add("ready"); });
   addEventListener("appinstalled", () => { b.hidden = true; toast("Kiddy Kassa kompyuterga o'rnatildi — ish stolidagi belgidan oching"); });
-  b.onclick = async () => { if (!ev) return; ev.prompt(); await ev.userChoice.catch(() => null); ev = null; b.hidden = true; };
+  b.onclick = async () => {
+    if (ev) { ev.prompt(); const r = await ev.userChoice.catch(() => null); ev = null; if (r?.outcome === "accepted") b.hidden = true; return; }
+    const ua = navigator.userAgent, edge = /Edg\//.test(ua), yandex = /YaBrowser/.test(ua), chrome = /Chrome\//.test(ua) && !edge && !yandex && !/OPR\//.test(ua);
+    const how = edge ? `<li>Yuqori o'ngdagi <b>⋯</b> menyu → <b>Ilovalar</b> (Apps) → <b>Ushbu saytni ilova sifatida o'rnatish</b>.</li>`
+      : chrome ? `<li>Yuqori o'ngdagi <b>⋮</b> menyu → <b>Saqlash va ulashish</b> (Cast, save and share) → <b>Sahifani ilova sifatida o'rnatish</b> (Install page as app).</li>`
+      : `<li>Bu brauzer (${yandex ? "Yandex" : "joriy brauzer"}) o'rnatishni to'liq qo'llamasligi mumkin. Kassani <b>Google Chrome</b> yoki <b>Microsoft Edge</b>da oching — monoblokda Edge odatda bor.</li>`;
+    await K.modal({ title: "Kassani kompyuterga o'rnatish", ok: "Tushunarli", cancel: null,
+      body: `<ol class="small" style="padding-left:18px;line-height:1.6">
+        <li>Manzil qatorining o'ng tomonida <b>monitor va ↓ belgisi</b> bo'lsa — shuni bosing va «O'rnatish».</li>${how}
+        <li>Belgi chiqmasa, sahifani <b>Ctrl+F5</b> bilan bir marta yangilang va qayta urinib ko'ring.</li>
+        <li>O'rnatilgach kassani ish stolidagi <b>Kiddy Kassa</b> belgisidan oching.</li></ol>` });
+  };
 })();
