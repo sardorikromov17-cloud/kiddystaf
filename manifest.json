@@ -1,1 +1,33 @@
-{"name": "Kiddy Toys Group", "short_name": "Kiddy", "start_url": "./", "display": "standalone", "background_color": "#FFFFFF", "theme_color": "#4A57A6", "icons": [{"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"}, {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}, {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}]}
+{
+ "id": "/kiddystaf/",
+ "name": "Kiddy Ishxona",
+ "short_name": "Ishxona",
+ "description": "Kiddy Toys xodimlari uchun: keldi-ketdi, vazifa, maosh, smena",
+ "lang": "uz",
+ "start_url": "./?src=app",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "portrait",
+ "background_color": "#EAF0E3",
+ "theme_color": "#1B4D2A",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icon-maskable-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}
