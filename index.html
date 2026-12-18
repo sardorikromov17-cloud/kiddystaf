@@ -528,12 +528,155 @@ A.csvg=()=>{const t=[A.gh,...A.gr].map(r=>r.map(s=>'"'+String(s).replace(/"/g,'"
 /* kamera va QR */
 const camMsg=e=>!window.isSecureContext?'Kamera faqat https:// manzilda ishlaydi.':e.name=='NotAllowedError'?'Kameraga ruxsat berilmagan. Telefon yoki brauzer sozlamalarida shu sayt uchun kameraga ruxsat bering (iPhone: Sozlamalar → Safari → Kamera).':e.name=='NotFoundError'?'Kamera topilmadi.':e.name=='NotReadableError'?'Kamera boshqa ilova tomonidan band. Boshqa ilovalarni yoping va qayta urining.':'Kamera ochilmadi: '+(e.message||e);
 async function camOpen(front){const o=front?[{video:{facingMode:'user'}},{video:true}]:[{video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}},{video:true}];let err;for(const c of o){try{return await navigator.mediaDevices.getUserMedia(c)}catch(e){err=e;if(e.name=='NotAllowedError')break}}throw err||new Error('Kamera topilmadi')}
-A.scan=async k=>{if(!OK)return A.mark2(k,null,0);try{toast0('Joylashuv aniqlanmoqda...');const c=await pos();await A.mark2(k,{la:c.latitude,ln:c.longitude,ac:c.accuracy??null},null,null,false)}catch(e){toast0();alert(e.code==1?'Joylashuvga ruxsat bering (telefon sozlamalarida shu sayt uchun joylashuvni yoqing).':(e.message||e))}};
+A.scan=async k=>{if(!OK)return A.mark(k,'DEMO');const m=$('#md');m.style.display='flex';
+m.innerHTML='<div class=m style="color:#fff;margin-bottom:10px;font-size:14px;text-align:center">Filialdagi QR kodni ramka ichiga keltiring</div><div style="position:relative;width:100%;max-width:420px"><video id=vd playsinline muted autoplay style="width:100%;border-radius:18px;background:#000"></video><div style="position:absolute;inset:18%;border:3px solid #8BC34A;border-radius:18px;pointer-events:none"></div></div><div class=m id=sm style="color:#ddd;margin:10px;text-align:center">Kamera ochilmoqda...</div><button class=rd style="width:140px" onclick=A.stop()>Bekor</button>';
+let bd=null;try{if('BarcodeDetector' in window)bd=new BarcodeDetector({formats:['qr_code']})}catch(e){bd=null}
+try{if(!bd)await lj(JSQR,'jsQR');const st=await camOpen(false);A.s=st;const vd=$('#vd');vd.srcObject=st;await vd.play();$('#sm').textContent='QR kod qidirilmoqda...';
+const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});let busy=0;
+A.t=setInterval(async()=>{if(busy||!vd.videoWidth)return;busy=1;try{let code=null;
+if(bd){try{const r=await bd.detect(vd);if(r[0])code=r[0].rawValue}catch(e){bd=null;await lj(JSQR,'jsQR')}}
+if(!code&&!bd){const k2=Math.min(1,640/vd.videoWidth);cv.width=Math.round(vd.videoWidth*k2);cv.height=Math.round(vd.videoHeight*k2);cx.drawImage(vd,0,0,cv.width,cv.height);const c=jsQR(cx.getImageData(0,0,cv.width,cv.height).data,cv.width,cv.height);if(c&&c.data)code=c.data}
+if(code){navigator.vibrate?.(60);A.stop();A.afterQr(k,code)}}finally{busy=0}},200)}catch(e){A.stop();alert(camMsg(e))}};
+A.afterQr=async(k,tok)=>{let ph=null;if(SELFIE){await new Promise(r=>setTimeout(r,600));ph=await A.selfie();if(ph==='fail'){if(!confirm('Selfi olinmadi. Selfisiz davom etasizmi?'))return;ph=null}else if(!ph)return}A.mark(k,tok,ph)};
+/* ===== v5: ko'p chek, chekni ko'rish, Excel, ko'p mijozli reys ===== */
+const pickm=()=>new Promise(r=>{const i=document.createElement('input');i.type='file';i.accept='image/*';i.multiple=true;i.onchange=()=>r([...i.files]);i.addEventListener('cancel',()=>r([]));i.click()});
+A.xf=[];A.seen={};
+A.xadd=async()=>{const f=await pickm();A.xf.push(...f);A.xrf()};
+A.xdel=i=>{A.xf.splice(i,1);A.xrf()};
+A.xrf=()=>{const e=$('#xl');if(e)e.innerHTML=A.xf.length?`<div class=m>📎 ${A.xf.length} ta chek tanlandi</div>`+A.xf.map((f,i)=>`<div class=li><span class=m>${esc(f.name||'rasm')}</span><button class=rd style="width:auto;padding:4px 10px" onclick="A.xdel(${i})">✕</button></div>`).join(''):''};
+A.xp=async()=>{const a=+v('xa');if(!(a>0))return alert('Summani kiriting');try{const ph=[];for(const f of A.xf)ph.push(await up(f));const{error}=await db.from('expenses').insert({user_id:me.id,amount:a,note:v('xn2'),category:v('xcat')||'Boshqa',photo:ph[0]||null,photos:ph});if(error)throw error;A.xf=[];tg('admins',pf.full_name+' xarajat hisoboti: '+num(a)+' so\'m ('+ph.length+' ta chek)');go('fin')}catch(e){alert(e.message)}};
+{const _f5=V.fin;V.fin=async()=>{let h=await _f5();return h.replace('<div class=r><button onclick=A.xp()>Chek rasmi bilan yuborish</button></div>','<div id=xl></div><div class=r><button class=or onclick=A.xadd()>📷 Chek rasmi qo\'shish (cheksiz)</button><button onclick=A.xp()>Yuborish</button></div>')}}
+A.exv=async id=>{const{data:x}=await db.from('expenses').select('*').eq('id',id).single();const L=(x.photos&&x.photos.length?x.photos:x.photo?[x.photo]:[]);const m=$('#md');m.style.display='flex';m.innerHTML='<div class=qrb style="max-height:90vh;overflow:auto;width:min(94vw,460px)"><b>Chek rasmlari ('+L.length+')</b><div id=exi></div><button class=rd onclick="$(\'#md\').style.display=\'none\'">Yopish</button></div>';
+A.seen[id]=1;const b=$('#ea'+id);if(b){b.disabled=false;b.style.opacity=1}
+for(const p of L){const d=document.createElement('div');d.style.margin='8px 0';if(!OK){d.innerHTML='<div class=m style="padding:30px;background:#eee;border-radius:10px">Demo: chek rasmi ('+esc(p)+')</div>'}else{const{data:s}=await db.storage.from('photos').createSignedUrl(p,3600);d.innerHTML=s?'<img src="'+s.signedUrl+'" style="width:100%;border-radius:10px">':'<span class=m>Yuklanmadi</span>'}$('#exi').appendChild(d)}};
+{const _b=V.lv;V.lv=async()=>{const h=await _b();return h.replace(/<div class=c><b>Xarajat hisobotlari<\/b>[\s\S]*$/,'')+await A.exl()}}
+A.exl=async()=>{if(pf.role!='admin')return '';const{data}=await db.from('expenses').select('*,profiles(full_name)').eq('status','pending');return `<div class=c><b>Xarajat hisobotlari</b>${data.map(x=>{const n=(x.photos&&x.photos.length)||(x.photo?1:0);return `<div class=li style="display:block"><b>${esc(x.profiles?.full_name)}</b> · ${num(x.amount)} so'm<br><span class=m>${x.category?esc(x.category)+' · ':''}${esc(x.note)}</span><div class=r>${n?`<button class=or onclick="A.exv(${x.id})">📷 Chekni ko'rish (${n})</button>`:'<span class=m>⚠ Chek yuborilmagan</span>'}</div><div class=r><button class=g id=ea${x.id} ${n&&!A.seen[x.id]?'disabled style="opacity:.45"':''} onclick="A.ex(${x.id},true)">Tasdiqlash</button><button class=rd onclick="A.ex(${x.id},false)">Rad etish</button></div>${n&&!A.seen[x.id]?'<div class=m>Tasdiqlashdan oldin chekni ko\'ring</div>':''}</div>`}).join('')||'<p class=m>Yo\'q</p>'}</div>`};
+{const _ex=A.ex;A.ex=async(id,ok)=>{if(ok&&!A.seen[id]){const{data:x}=await db.from('expenses').select('photo,photos').eq('id',id).single();if((x.photos&&x.photos.length)||x.photo)return A.exv(id)}return _ex(id,ok)}}
+/* Excel (.xlsx) */
+const hms=d=>d?new Date(d).toLocaleTimeString('en-GB',{hour12:false}):'';
+const dur=(a,b)=>{if(!a||!b)return '';let s=Math.max(0,Math.round((new Date(b)-new Date(a))/1000));const p=n=>String(n).padStart(2,'0');return p(Math.floor(s/3600))+':'+p(Math.floor(s%3600/60))+':'+p(s%60)};
+A.xlsx=async()=>{try{await lj('exceljs.min.js','ExcelJS');const[y,n]=A.m.split('-').map(Number),dm=new Date(y,n,0).getDate(),p2=x=>String(x).padStart(2,'0');const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('Davomat');const th={style:'thin'},bd={top:th,left:th,bottom:th,right:th};
+ws.getColumn(1).width=30;const c0=r=>ws.getCell(r,1);
+c0(1).value='F.I.SH';ws.mergeCells(1,1,2,1);
+for(let d=1;d<=dm;d++){const c=2+(d-1)*3;ws.mergeCells(1,c,1,c+2);ws.getCell(1,c).value=p2(d)+'.'+p2(n)+'.'+y;['Kelish','Ketish','Soati'].forEach((t,i)=>{ws.getCell(2,c+i).value=t;ws.getColumn(c+i).width=10})}
+(A.xd||[]).forEach((e,ri)=>{const r=3+ri;ws.getCell(r,1).value=e.n;for(let d=1;d<=dm;d++){const g=e.d[d],c=2+(d-1)*3;if(g){ws.getCell(r,c).value=hms(g.in);ws.getCell(r,c+1).value=g.out?hms(g.out):'';ws.getCell(r,c+2).value=dur(g.in,g.out)}}});
+const R=2+(A.xd||[]).length,C=1+dm*3;for(let r=1;r<=R;r++)for(let c=1;c<=C;c++){const x=ws.getCell(r,c);x.border=bd;x.alignment={horizontal:c==1?'left':'center',vertical:'middle'};if(r<=2)x.font={bold:true};if(r<=2)x.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFE8ECFB'}}}
+ws.views=[{state:'frozen',xSplit:1,ySplit:2}];const buf=await wb.xlsx.writeBuffer();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download='davomat-'+A.m+'.xlsx';a.click()}catch(e){alert(e.message)}};
+{const _g=V.grid;V.grid=async()=>{A.xd=[];let h=await _g();return h.replace('<button class=or onclick=A.csvg()>Excel (CSV)</button>','<button class=or onclick=A.xlsx()>Excel (.xlsx)</button><button class=bl onclick=A.csvg()>CSV</button>')}}
+/* "Ishda" haqiqiy hisob */
+/* ===== v6: Hisobot sahifasi (Kelish-Ketish va To'liq davr, Excel) ===== */
+A.h=A.h||{tab:'time',br:[],ps:[],us:[],a:'',b:''};
+V.hisobot=async()=>{const[u,br]=await Promise.all([PQ().order('full_name'),db.from('branches').select('id,name').order('id')]);A.hp=u.data;A.hb=br.data;const h=A.h;if(!h.a){const t=new Date();h.a=ymd(new Date(t.getFullYear(),t.getMonth(),1));h.b=ymd(t)}
+setTimeout(()=>['br','ps','us'].forEach(A.hchips),30);
+const pos=[...new Set(u.data.map(p=>p.position).filter(Boolean))].sort();
+const sel=(k,ph,opts)=>`<div style="margin-top:10px"><div id=hc_${k}></div><select onchange="A.hadd('${k}',this.value);this.value=''"><option value="">${ph}</option>${opts.map(o=>`<option value="${esc(String(o[0]))}">${esc(o[1])}</option>`).join('')}</select></div>`;
+return `<div class=c><b>Hisobot</b><div class=r style="margin-top:8px"><button class="${h.tab=='full'?'':'gh'}" onclick="A.h.tab='full';go('hisobot')">To'liq davr bo'yicha</button><button class="${h.tab=='time'?'':'gh'}" onclick="A.h.tab='time';go('hisobot')">Kelish-Ketish vaqti bo'yicha</button></div></div>
+<div class=c><div class=m>Davr</div><div class=r style="margin-bottom:6px">${[['Bugun','t'],['Shu hafta','w'],['Shu oy','m'],['O\'tgan oy','p']].map(x=>`<button type=button class=gh style="padding:7px 4px;font-size:12px" onclick="A.hq('${x[1]}')">${x[0]}</button>`).join('')}</div><div class=r><input type=date id=ha value="${h.a}" onchange="A.h.a=this.value"><input type=date id=hb value="${h.b}" onchange="A.h.b=this.value"></div>
+${pf.role=='admin'?sel('br','Filial',br.data.map(x=>[x.id,x.name])):''}${sel('ps','Lavozim',pos.map(x=>[x,x]))}${sel('us','Xodim',u.data.map(p=>[p.id,p.full_name]))}
+<div class=r style="margin-top:12px"><button onclick=A.hrun()>Hisobotni olish (Excel)</button></div></div><p class=m>Filtr tanlanmasa — hamma xodimlar. Bir nechta filial, lavozim yoki xodim tanlash mumkin.</p>`};
+A.hq=k=>{const n=new Date(),y=n.getFullYear(),m=n.getMonth();let a,b;if(k=='t')a=b=n;else if(k=='w'){const d=(n.getDay()+6)%7;a=new Date(y,m,n.getDate()-d);b=n}else if(k=='m'){a=new Date(y,m,1);b=n}else{a=new Date(y,m-1,1);b=new Date(y,m,0)}A.h.a=ymd(a);A.h.b=ymd(b);$('#ha').value=A.h.a;$('#hb').value=A.h.b};
+A.hname=(k,v)=>k=='br'?(A.hb.find(x=>x.id==v)||{}).name:k=='us'?(A.hp.find(x=>x.id==v)||{}).full_name:v;
+A.hadd=(k,val)=>{if(!val||A.h[k].includes(val))return;A.h[k].push(val);A.hchips(k)};
+A.hdel=(k,i)=>{A.h[k].splice(i,1);A.hchips(k)};
+A.hchips=k=>{const e=$('#hc_'+k);if(e)e.innerHTML=A.h[k].map((v,i)=>`<span class=chip style="margin:2px;background:#EEF0FB">${esc(A.hname(k,v))} <a onclick="A.hdel('${k}',${i})" style="cursor:pointer">✕</a></span>`).join('')};
+A.hrun=async()=>{try{const h=A.h;if(!h.a||!h.b||h.a>h.b)return alert('Sanalarni to\'g\'ri tanlang');const days=[];for(let d=new Date(h.a+'T00:00:00');ymd(d)<=h.b;d.setDate(d.getDate()+1))days.push(ymd(d));if(days.length>62)return alert('Davr 62 kundan oshmasin');
+let u=A.hp.filter(p=>(!h.br.length||h.br.includes(String(p.branch_id))||h.br.includes(p.branch_id))&&(!h.ps.length||h.ps.includes(p.position))&&(!h.us.length||h.us.includes(p.id)));if(!u.length)return alert('Xodim topilmadi');
+const from=new Date(h.a+'T00:00:00').toISOString(),to=new Date(new Date(h.b+'T00:00:00').getTime()+864e5).toISOString();const ids=u.map(p=>p.id);let rows=[];for(let o=0;;o+=1000){const{data,error}=await db.from('attendance').select('*').in('user_id',ids).gte('created_at',from).lt('created_at',to).order('created_at').range(o,o+999);if(error)throw error;rows.push(...data);if(data.length<1000)break}
+const lv=(await db.from('leaves').select('*').eq('status','approved')).data||[];
+const G={};group(rows).forEach(g=>G[g.u+'|'+g.d]=g);const bn=id=>(A.hb.find(x=>x.id==id)||{}).name||'';u=[...u].sort((a,b)=>bn(a.branch_id).localeCompare(bn(b.branch_id))||a.full_name.localeCompare(b.full_name));
+await lj('exceljs.min.js','ExcelJS');const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet(h.tab=='time'?'Kelish-Ketish':'Hisobot'),th={style:'thin'},bd={top:th,left:th,bottom:th,right:th};const today=ymd(new Date());
+const fixed=['№','Filial','Lavozim','ID','F.I.SH'];fixed.forEach((t,i)=>{ws.getCell(1,i+1).value=t});[5,18,16,38,40].forEach((w,i)=>ws.getColumn(i+1).width=w);let C;
+const hmsx=d=>d?new Date(d).toLocaleTimeString('en-GB',{hour12:false}):'';
+if(h.tab=='time'){fixed.forEach((_,i)=>ws.mergeCells(1,i+1,2,i+1));days.forEach((d,i)=>{const c=6+i*3;ws.mergeCells(1,c,1,c+2);ws.getCell(1,c).value=d.slice(8)+'.'+d.slice(5,7)+'.'+d.slice(0,4);['Kelish','Ketish','Soati'].forEach((t,j)=>{ws.getCell(2,c+j).value=t;ws.getColumn(c+j).width=10})});
+u.forEach((p,ri)=>{const r=3+ri;[ri+1,bn(p.branch_id),p.position||'',p.id,p.full_name].forEach((v,i)=>ws.getCell(r,i+1).value=v);let ts=0,kd=0;days.forEach((d,i)=>{const g=G[p.id+'|'+d],c=6+i*3;if(g){kd++;ws.getCell(r,c).value=hmsx(g.in);if(g.out){ws.getCell(r,c+1).value=hmsx(g.out);ws.getCell(r,c+2).value=dur(g.in,g.out);ts+=Math.round((new Date(g.out)-new Date(g.in))/1000)}else ws.getCell(r,c+2).value='00:00:00'}});
+const E=6+days.length*3,p2=n=>String(n).padStart(2,'0'),sh=(s)=>{const[x,y]=(s||'0:0').split(':').map(Number);return x+y/60},sl=Math.max(1,sh(p.shift_end)-sh(p.shift_start));
+ws.getCell(r,E).value=p2(Math.floor(ts/3600))+':'+p2(Math.floor(ts%3600/60))+':'+p2(ts%60);ws.getCell(r,E+1).value=kd;ws.getCell(r,E+2).value=+(ts/3600/sl).toFixed(1)});
+{const E=6+days.length*3;['To\'liq davr ish vaqti','Jami ish kuni','Jami ish kuni (Ish vaqtiga nisbatan)'].forEach((t,i)=>{ws.mergeCells(1,E+i,2,E+i);ws.getCell(1,E+i).value=t;ws.getColumn(E+i).width=i==2?24:18})}C=5+days.length*3+3}
+else{const H=['Ishlagan kun','Kechikkan kun','Kechikish (daq)','Erta ketgan kun','Jami soat','Kelmagan kun'];H.forEach((t,i)=>{ws.getCell(1,6+i).value=t;ws.getColumn(6+i).width=16});ws.getRow(1).height=30;
+u.forEach((p,ri)=>{const r=2+ri;let k=0,lk=0,lm=0,ek=0,hs=0,ab=0;days.forEach(d=>{const g=G[p.id+'|'+d];if(g){k++;const lt=late(g.in,p.shift_start);if(lt>GRACE){lk++;lm+=lt}if(g.out){if(early(g.out,p.shift_end)>GRACE)ek++;hs+=(new Date(g.out)-new Date(g.in))/36e5}}else if(d<today){const dw=new Date(d+'T00:00:00').getDay();if(!(p.off_days||[p.off_day]).includes(dw)&&!lv.some(x=>x.user_id==p.id&&x.from_date<=d&&x.to_date>=d))ab++}});
+[ri+1,bn(p.branch_id),p.position||'',p.id,p.full_name,k,lk,lm,ek,+hs.toFixed(1),ab].forEach((v,i)=>ws.getCell(r,i+1).value=v)});C=11}
+const R=(h.tab=='time'?2:1)+u.length,hr=h.tab=='time'?2:1;for(let r=1;r<=R;r++)for(let c=1;c<=C;c++){const x=ws.getCell(r,c);x.border=bd;x.alignment={horizontal:c==5||c==2||c==3?'left':'center',vertical:'middle',wrapText:r<=hr};if(r<=hr){x.font={bold:true};x.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFE8ECFB'}}}}
+ws.views=[{state:'frozen',xSplit:5,ySplit:hr}];const buf=await wb.xlsx.writeBuffer(),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download='hisobot-'+(h.tab=='time'?'kelish-ketish-':'toliq-')+h.a+'_'+h.b+'.xlsx';a.click()}catch(e){alert(e.message)}};
+
+/* ===== v7: jurnal, reys mijozlari, avto-yangilash, offline ===== */
+{const _l=V.log;V.log=async()=>{let h=await _l();return h.replace(/(\d\d:\d\d)–—<\/td>/g,'$1 – <span class=m>ishda</span></td>').replace(/— s /g,'').replace('<div class=r><button class=or onclick=A.csv()>Excel (CSV)</button></div>','<div class=r><button class=or onclick=A.csv()>Excel (CSV)</button><button onclick="nv(\'hisobot\')">Batafsil hisobot</button></div>')}}
+setInterval(()=>{if(!document.hidden&&typeof tab!='undefined'&&tab=='today'&&pf&&['admin','manager'].includes(pf.role))go('today',true)},60000);
+(()=>{const d=document.createElement('div');d.id='off';d.style.cssText='display:none;position:fixed;top:0;left:0;right:0;z-index:99;background:#B91C1C;color:#fff;text-align:center;font-size:13px;padding:6px';d.textContent='Internet yo\'q — ulanish tiklanishini kuting';document.body.appendChild(d);const f=()=>d.style.display=navigator.onLine?'none':'block';addEventListener('online',()=>{f();try{go(tab,true)}catch(e){}});addEventListener('offline',f);f()})();
+/* ===== v9: Bugun paneli — bosiladigan kartalar, soat va sana ===== */
+const UWD=['Yakshanba','Dushanba','Seshanba','Chorshanba','Payshanba','Juma','Shanba'],UMO=['yanvar','fevral','mart','aprel','may','iyun','iyul','avgust','sentyabr','oktyabr','noyabr','dekabr'];
+const TDK={w:['Hozir ishda','Ishda','done'],k:['Ishdan ketganlar','Ketdi',''],l:['Kechikkanlar','Kechikdi','late'],n:['Kelmaganlar','Kelmadi','rejected'],r:['Ruxsatdagilar','Ruxsatda','accepted'],o:['Dam olayotganlar','Dam olish',''],p:['Hali kelish vaqti bo\'lmaganlar','Kutilmoqda','pending']};
+V.today=async()=>{const t=ymd(new Date()),now=new Date();if(!A.tdt||Date.now()-A.tdt>9e4)A.td=null;A.tdt=Date.now();
+const[u,a,l,br,sos]=await Promise.all([PQ().order('full_name'),db.from('attendance').select('*').gte('created_at',day0()).order('created_at'),db.from('leaves').select('*').eq('status','approved').lte('from_date',t).gte('to_date',t),db.from('branches').select('id,name'),db.from('sos').select('*,profiles(full_name)').gte('created_at',new Date(Date.now()-864e5).toISOString()).order('created_at',{ascending:false})]);
+const G={};group(a.data).forEach(g=>G[g.u]=g);const L=new Set(l.data.map(x=>x.user_id)),B={};br.data.forEach(x=>B[x.id]=x.name);
+const C={w:[],k:[],l:[],n:[],r:[],o:[],p:[]};const act=u.data.filter(p=>p.active!==false);
+act.forEach(p=>{const g=G[p.id],lt=late(g?.in,p.shift_start),it={p,g,lt,br:B[p.branch_id]||''};
+if(g?.in){(g.out?C.k:C.w).push(it);if(lt>GRACE)C.l.push(it)}else if(L.has(p.id))C.r.push(it);else if((p.off_days||[p.off_day]).includes(now.getDay()))C.o.push(it);
+else{const[h,m]=p.shift_start.split(':'),st=new Date();st.setHours(+h,+m+GRACE,0,0);(now>st?C.n:C.p).push(it)}});
+const exp=act.length-C.o.length-C.r.length,came=C.w.length+C.k.length,pc=exp>0?Math.round(came/exp*100):0;
+const bd=act.filter(p=>p.birth_date&&p.birth_date.slice(5)==t.slice(5)).map(p=>esc(p.full_name)).join(', ');
+A.tdd={C,t,exp,came,pc,bd,sos:sos.data||[],cnt:act.length,nb:br.data.length};
+return A.tdh()};
+A.tdh=()=>{const D=A.tdd,C=D.C;if(A.td){const m=TDK[A.td],L=C[A.td];return `<div class=c><div class=r style="margin:0 0 10px"><button class=gh style="flex:none;width:auto;padding:8px 14px" onclick="A.tds(null)">← Orqaga</button></div><b>${m[0]} · ${L.length}</b>${L.map(x=>`<div class=li><span><b>${esc(x.p.full_name)}</b><br><span class=m>${esc(x.br)}${x.p.position?' · '+esc(x.p.position):''}${x.g?.in?' · keldi '+hm(x.g.in):''}${x.g?.out?' · ketdi '+hm(x.g.out):''}</span>${x.lt>GRACE?'<br>'+chipL(x.lt):''}${x.g?phl(x.g.pi):''}</span><span class="chip ${m[2]}">${A.td=='l'?x.lt+' daq':m[1]}</span></div>`).join('')||'<p class=m>Hech kim yo\'q</p>'}</div>`}
+const n=new Date(),tl=(k,lab,cl)=>`<div class="tl c${cl}" onclick="A.tds('${k}')"><b>${C[k].length}</b><span>${lab}</span></div>`;
+return `<div class="c tdh"><div><div class=m>${UWD[n.getDay()]}</div><div class=tdd>${n.getDate()}-${UMO[n.getMonth()]} ${n.getFullYear()}</div></div><div id=clk class=tdc>${n.toLocaleTimeString('en-GB')}</div></div>
+${D.sos.filter(sosVisible).map(x=>`<div class=c style="background:#FBE3E3"><span class=xb onclick="A.sx(${x.id})">✕</span><b>🚨 SOS: ${esc(x.profiles?.full_name)}</b> · ${hm(x.created_at)}<div class=r><a target=_blank href="https://www.openstreetmap.org/?mlat=${x.lat}&mlon=${x.lng}#map=16/${x.lat}/${x.lng}">Xaritada ochish</a></div></div>`).join('')}
+<div class="bn ad"><div class="bx dk xl s2" onclick="A.tds('w')"><small>Ishda</small><strong>${C.w.length} <span style="font-size:20px;opacity:.7">/ ${D.exp}</span></strong><span class=sm>Hozir ish joyida</span></div>
+<div class="bx or xl" onclick="A.tds('l')"><small>Kechikdi</small><strong>${C.l.length}</strong><span class=sm>Bugun kech kelganlar</span></div>
+<div class="bx rd2 xl" onclick="A.tds('n')"><small>Kelmadi</small><strong>${C.n.length}</strong><span class=sm>Xabarsiz yo'q</span></div>
+<div class="bx h3 r2"><small>Bugungi davomat</small><div style="display:flex;align-items:center;gap:22px;margin:auto 0"><div class=dn style="background:conic-gradient(#173D22 0 ${D.pc}%,#DDE5DA 0)"><i>${D.pc}%</i></div><div style="flex:1"><div class=li onclick="A.tds('k')"><span>Ketdi</span><b>${C.k.length}</b></div><div class=li onclick="A.tds('r')"><span>Ruxsatda</span><b>${C.r.length}</b></div><div class=li onclick="A.tds('o')"><span>Dam olish</span><b>${C.o.length}</b></div><div class=li onclick="A.tds('p')"><span>Kutilmoqda</span><b>${C.p.length}</b></div></div></div></div>
+<div class="bx h3" onclick="nv('lv')"><small>Kutilayotgan so'rovlar</small><strong>${A.bd?.lv||0}</strong><span class=sm>Ko'rish va tasdiqlash ›</span></div>
+<div class="bx h3" onclick="nv('hisobot')"><small>Hisobot</small><strong style="font-size:20px">Excel yuklab olish</strong><span class=sm>Davr va filial bo'yicha ›</span></div></div>
+${D.bd?`<div class=c>🎂 Bugun tug'ilgan kun: <b>${D.bd}</b></div>`:''}`};
+A.tds=k=>{A.td=k;A.tdt=Date.now();$('#v').innerHTML=A.tdh();scrollTo(0,0)};
+setInterval(()=>{const e=$('#clk');if(e)e.textContent=new Date().toLocaleTimeString('en-GB')},1000);
+/* ===== v10: Oylik / Jurnal / Xodimlar — filial bo'yicha ajratish ===== */
+{const _fr=db.from;db.from=function(t){const q=_fr.call(db,t);if(A.bfOn&&t=='profiles'){const s=q.select;q.select=function(...a){return s.apply(q,a).eq('branch_id',A.fl)}}return q}}
+A.flar=br=>`<div class=fbar>${[[null,'Hamma filial'],...br.map(x=>[x.id,x.name])].map(x=>`<button type=button class="${A.fl==x[0]?'':'gh'}" onclick="A.fls(${x[0]})">${esc(x[1])}</button>`).join('')}</div>`;
+A.fls=id=>{A.fl=id;Object.keys(VC).forEach(k=>delete VC[k]);go(tab)};
+['pay','log','staff'].forEach(k=>{const o=V[k];V[k]=async()=>{if(pf.role!='admin')return o();const br=A.brl||(A.brl=(await db.from('branches').select('id,name').order('id')).data||[]);if(A.fl===undefined)A.fl=br[0]?br[0].id:null;let pr;if(A.fl){A.bfOn=1;try{pr=o()}finally{A.bfOn=0}}else pr=o();return A.flar(br)+await pr}});
+/* ===== v11: QR o'rniga yuz tekshiruvi + joylashuv ===== */
+const FTH=.45;
+A.mu=()=>(location.origin+location.pathname.replace(/[^/]*$/,'')).replace(/\/$/,'');
+A.faceLoad=()=>A.fm||(A.fm=(async()=>{await lj('face-api.js','faceapi');await Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri(A.mu()),faceapi.nets.faceLandmark68Net.loadFromUri(A.mu()),faceapi.nets.faceRecognitionNet.loadFromUri(A.mu())])})().catch(e=>{A.fm=null;throw e}));
+A.fdesc=async el=>{const r=await faceapi.detectSingleFace(el,new faceapi.TinyFaceDetectorOptions({inputSize:320,scoreThreshold:.5})).withFaceLandmarks().withFaceDescriptor();return r?r.descriptor:null};
+A.fdet=async el=>{const r=await faceapi.detectSingleFace(el,new faceapi.TinyFaceDetectorOptions({inputSize:320,scoreThreshold:.5})).withFaceLandmarks().withFaceDescriptor();return r?{d:r.descriptor,pts:r.landmarks.positions}:null};
+A.fmet=P=>{const D=(a,b)=>Math.hypot(P[a].x-P[b].x,P[a].y-P[b].y),jw=P[16].x-P[0].x,ny=(P[30].x-P[0].x)/jw;const ear=(D(37,41)+D(38,40))/(2*D(36,39))/2+(D(43,47)+D(44,46))/(2*D(42,45))/2;return{yaw:Math.abs(ny-.5),ear,sm:D(48,54)/jw}};
+A.fdist=(a,b)=>{let s=0;for(let i=0;i<a.length;i++){const d=a[i]-b[i];s+=d*d}return Math.sqrt(s)};
+const camStart=async()=>navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}}});
+const frameBlob=(vd,w,q)=>{const c=document.createElement('canvas'),k=Math.min(1,w/vd.videoWidth);c.width=vd.videoWidth*k;c.height=vd.videoHeight*k;c.getContext('2d').drawImage(vd,0,0,c.width,c.height);return new Promise(r=>c.toBlob(r,'image/jpeg',q))};
+A.stopCam=()=>{A.fs0=1;A.cs?.getTracks().forEach(t=>t.stop());A.cs=null;$('#md').style.display='none'};
+/* Keldim / Ketdim */
+A.scan=async k=>{if(!OK)return A.mark2(k,null,0);const m=$('#md');m.style.display='flex';A.fs0=0;const sid=A.sid0=(A.sid0||0)+1;
+m.innerHTML='<div id=fm class=m style="color:#fff;margin-bottom:10px;font-size:15px;text-align:center;min-height:22px">Kamera ochilmoqda...</div><div class=fcam><video id=vd playsinline muted style="width:100%;border-radius:18px;transform:scaleX(-1);display:block"></video><div class=fring id=fr></div></div><div class=r style="width:260px"><button class=rd onclick="A.stopCam()">Bekor</button></div>';
+const msg=(t,c)=>{const e=$('#fm');if(e){e.textContent=t;e.style.color=c||'#fff'}};
+try{const st=await camStart();A.cs=st;const vd=$('#vd');vd.srcObject=st;await vd.play();
+msg('Yuz tekshiruvi yuklanmoqda...');const[fe]=await Promise.all([db.from('faces').select('descriptor').eq('user_id',me.id).maybeSingle(),A.faceLoad()]);if(A.fs0)return;
+const ref=fe.data?Float32Array.from(fe.data.descriptor):null;let ok=0,best=9,t0=Date.now();
+const fr=$('#fr');const CH={turn:'Boshingizni asta yon tomonga buring',eyes:'Ikki ko\'zingizni 1 soniya yuming',smile:'Tabassum qiling'};
+const todo=['turn','smile'].sort(()=>Math.random()-.5);let step=0,hold=0,base=null,fin=0;
+const loop=async()=>{if(A.fs0||A.sid0!=sid)return;
+ if(Date.now()-t0>60000){msg('Vaqt tugadi. Yorug\'roq joyda, kameraga to\'g\'ri qarab qayta urining.','#FCA5A5');setTimeout(A.stopCam,2500);return}
+ try{const r=await A.fdet(vd);if(A.fs0||A.sid0!=sid)return;
+  if(!r){hold=0;fr.className='fring';if(step<2)msg(step==0?'Yuzingizni ramka ichiga keltiring':CH[todo[step-1]]);else msg('Kameraga to\'g\'ri qarang')}
+  else{const m=A.fmet(r.pts);
+   if(step==0||step==3){ /* shaxsni tekshirish (to'g'ri qarab) */
+    if(m.yaw>.2){msg('Kameraga to\'g\'ri qarang')}
+    else{let good=true;if(ref){const x=A.fdist(r.d,ref);best=Math.min(best,x);good=x<FTH;if(!good){hold=0;fr.className='fring bad';msg('Yuz mos emas, qaytadan qarang','#FCA5A5')}}
+     if(good){hold++;fr.className='fring ok';msg('Yuz mos keldi ✓','#86EFAC');if(hold>=2){if(step==0){step=1;hold=0;base={ear:m.ear,sm:m.sm};msg(CH[todo[0]])}else{fin=1;const bl=await frameBlob(vd,640,.75);A.stopCam();return A.finish(k,bl,ref?best:null,!ref)}}}}
+   }else{ /* jonlilik: tasodifiy harakat */
+    const c=todo[step-1];base.ear=Math.max(base.ear,m.ear);base.sm=Math.min(base.sm,m.sm);let ok=false;
+    if(c=='turn')ok=m.yaw>.22;else if(c=='eyes')ok=m.ear<base.ear*.62;else ok=m.sm>base.sm*1.1;
+    fr.className='fring';msg(CH[c]+'  ('+step+'/2)');
+    if(ok){hold++;if(hold>=(c=='eyes'?2:1)){hold=0;step++;if(step==3){msg('Yaxshi! Endi kameraga to\'g\'ri qarang','#86EFAC')}else msg(CH[todo[step-1]]+'  ('+step+'/2)')}}else hold=0}
+  }
+ }catch(e){msg('Xato: '+e.message,'#FCA5A5');setTimeout(A.stopCam,2500);return}
+ setTimeout(loop,step>=1&&step<3?150:350)};
+loop()}catch(e){A.stopCam();alert(camMsg(e))}};
 A.finish=async(k,bl,score,noRef)=>{try{toast0('Joylashuv aniqlanmoqda...');const p=me.id+'/s'+Date.now()+'.jpg',up1=db.storage.from('photos').upload(p,bl,{contentType:'image/jpeg'}),c=await pos();const{error:ue}=await up1;if(ue)throw ue;await A.mark2(k,{la:c.latitude,ln:c.longitude,ac:c.accuracy??null},score,p,noRef)}catch(e){toast0();alert(e.code==1?'Joylashuvga ruxsat bering (telefon sozlamalarida shu sayt uchun joylashuvni yoqing).':(e.message||e))}};
 A.mark2=async(k,c,fs,ph,noRef)=>{try{if(!OK){await db.rpc('mark2',{k});toast0();return go('home')}const{error}=await db.rpc('mark2',{k,la:c.la,ln:c.ln,ph,ac:c.ac,fs});toast0();if(error)throw error;if(noRef)alert('Qayd etildi. Eslatma: rasmingiz admin tomonidan kiritilmagan, shuning uchun yuz solishtirilmadi.');go('home')}catch(e){toast0();alert(e.message||e)}};
 const toast0=t=>{let e=$('#tt0');if(!t){e&&e.remove();return}if(!e){e=document.createElement('div');e.id='tt0';e.style.cssText='position:fixed;left:50%;top:70px;transform:translateX(-50%);background:#1D2566;color:#fff;padding:10px 18px;border-radius:12px;z-index:99;font-size:14px';document.body.appendChild(e)}e.textContent=t};
 /* xodim rasmi (admin) */
-A.fbk=()=>'';
+A.fbk=()=>`<div class=m style="margin-top:10px">Xodim rasmi — "Keldim" bosilganda yuz shu rasm bilan solishtiriladi</div><div id=fst class=m></div><div class=r style="margin-top:4px"><button type=button class=bl onclick="A.fcap('cam')">📷 Kameradan</button><button type=button class=gh onclick="A.fcap('file')">Galereyadan</button></div>`;
 A.snap=()=>new Promise(async res=>{const m=$('#md');m.style.display='flex';m.innerHTML='<video id=vd playsinline muted style="width:100%;max-width:340px;border-radius:18px;transform:scaleX(-1)"></video><div class=m style="color:#fff;margin:10px">Yuz to\'g\'ri, yorug\'da ko\'rinsin</div><div class=r style="width:260px"><button id=sc>Suratga olish</button><button class=rd id=sx>Bekor</button></div>';
 try{const s=await camStart(),vd=$('#vd');vd.srcObject=s;await vd.play();const end=()=>{s.getTracks().forEach(t=>t.stop());m.style.display='none'};$('#sx').onclick=()=>{end();res(null)};$('#sc').onclick=async()=>{const b=await frameBlob(vd,640,.85);end();res(b)}}catch(e){m.style.display='none';alert(camMsg(e));res(null)}});
 A.fcap=async mode=>{const st=$('#fst');try{const b=mode=='cam'?await A.snap():await pick();if(!b)return;st.textContent='Yuz tekshirilmoqda...';await A.faceLoad();const bm=await createImageBitmap(b),k=Math.min(1,640/Math.max(bm.width,bm.height)),c=document.createElement('canvas');c.width=bm.width*k;c.height=bm.height*k;c.getContext('2d').drawImage(bm,0,0,c.width,c.height);const d=await A.fdesc(c);if(!d){A.ef=null;st.innerHTML='<span style="color:#B91C1C">Rasmda yuz topilmadi. Yuz aniq va yorug\'da bo\'lgan boshqa rasm tanlang.</span>';return}
@@ -542,7 +685,6 @@ A.faceSave=async id=>{if(!A.ef)return;const p=id+'/face'+Date.now()+'.jpg',{erro
 {const _n=A.newu,_e=A.edit;A.newu=()=>{A.ef=null;_n()};A.edit=async id=>{A.ef=null;_e(id);const{data}=await db.from('faces').select('photo').eq('user_id',id).maybeSingle();const st=$('#fst');if(st&&!A.ef)st.innerHTML=data?'<span style="color:#3E7320">✓ Rasm kiritilgan (yangilash uchun qaytadan oling)</span>':'<span style="color:#B45309">Rasm kiritilmagan</span>'};
 const _s=A.save;A.save=async id=>{try{await A.faceSave(id)}catch(e){return alert('Rasm saqlanmadi: '+e.message)}return _s(id)};
 const _a=A.addu;A.addu=async()=>{const before=new Set((await db.from('profiles').select('id')).data.map(x=>x.id));const ef=A.ef;await _a();if(!ef)return;const now=(await db.from('profiles').select('id')).data.filter(x=>!before.has(x.id));if(now[0]){A.ef=ef;try{await A.faceSave(now[0].id)}catch(e){alert('Xodim qo\'shildi, lekin rasm saqlanmadi: '+e.message)}}}}
-
 /* ---------- DEMO ma'lumotlar (Supabase ulanmaganda) ---------- */
 function mock(){const t=new Date(),at=(h,m,d=0)=>{const x=new Date(t);x.setDate(x.getDate()-d);x.setHours(h,m,0,0);return x.toISOString()};
 const P=(id,n,r,o=0,s='08:00:00')=>({id,full_name:n,role:r,branch_id:1,shift_start:s,shift_end:'19:00:00',off_day:o,off_days:[o],phone:'+998901234567',position:'Sotuvchi',birth_date:'1995-05-12',active:true});
@@ -696,4 +838,7 @@ if($('#inst'))return;document.body.insertAdjacentHTML('beforeend','<div id=inst 
 A.inst=async()=>{if(!ip)return;ip.prompt();await ip.userChoice.catch(()=>{});ip=null;$('#inst')?.remove()};
 A.instNo=()=>{try{localStorage.setItem('instNo','1')}catch(_){}$('#inst')?.remove()};
 window.addEventListener('appinstalled',()=>$('#inst')?.remove())}
+/* Keldim/Ketdim: faqat joylashuv */
+A.scan=async k=>{if(!OK)return A.mark2(k,null,0);try{toast0('Joylashuv aniqlanmoqda...');const c=await pos();await A.mark2(k,{la:c.latitude,ln:c.longitude,ac:c.accuracy??null},null,null,false)}catch(e){toast0();alert(e.code==1?'Joylashuvga ruxsat bering (telefon sozlamalarida shu sayt uchun joylashuvni yoqing).':(e.message||e))}};
+A.fbk=()=>'';
 </script></body></html>
