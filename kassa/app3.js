@@ -293,3 +293,66 @@ K.afterStart = () => {
         <li>O'rnatilgach kassani ish stolidagi <b>Kiddy Kassa</b> belgisidan oching.</li></ol>` });
   };
 })();
+
+// ===== iBox bilan aloqa (Admin → Sozlamalar) =====
+(() => {
+  const KIND = { sale: "Sotuv", return: "Qaytarish", debt_pay: "Qarz to'lovi", income: "Kirim", expense: "Xarajat", res_pay: "Bron avansi" };
+  const tm = (t) => t ? new Date(t).toLocaleString("uz-UZ", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "—";
+  let timer = null, formSet = false;
+  async function load() {
+    const card = $("#ib-card"); if (!card) return;
+    card.hidden = !["rahbar", "mudir"].includes(S.me?.role); if (card.hidden) return;
+    const { data: st, error } = await sb.rpc("ibox_status");
+    if (error) { $("#ib-stats").textContent = errText(error); return; }
+    if (!st) return;
+    const L = st.live || {}; const f = $("#ib-form");
+    if (!formSet || !f.contains(document.activeElement)) {
+      f.querySelectorAll("input[name=mode]").forEach((r) => { r.checked = r.value === (L.mode || "test"); });
+      f.write.checked = !!L.write; f.stock.checked = !!L.stock;
+      const fils = K.getFilials?.() || [];
+      $("#ib-fils").innerHTML = fils.map((x) => `<label class="ib-opt"><input type="checkbox" name="fil" value="${x.id}" ${(L.filials || []).includes(x.id) ? "checked" : ""}> ${esc(x.name)}</label>`).join("");
+      formSet = true;
+    }
+    const ro = S.me?.role !== "rahbar"; f.querySelectorAll("input,button").forEach((x) => { x.disabled = ro; });
+    const b = $("#ib-badge");
+    b.textContent = !L.write ? "O'chiq" : L.mode === "real" ? "● Haqiqiy" : "● Sinov (qoralama)";
+    b.className = "pill " + (!L.write ? "" : L.mode === "real" ? "ib-real" : "ib-test");
+    const sk = st.stock || {};
+    const stk = Object.entries(sk).filter(([k]) => /^\d+$/.test(k)).map(([k, v]) => `${esc((K.getFilials?.() || []).find((x) => x.id == k)?.name || k)}: ${v.error ? "❗ " + esc(v.error) : v.skip ? esc(v.skip) : `${v.rows} xil, ${v.changed} o'zgardi`}`).join("<br>");
+    $("#ib-stats").innerHTML = `
+      <div class="ib-kpi"><b>${st.new}</b><span>navbatda</span></div>
+      <div class="ib-kpi"><b>${st.sent_today}</b><span>bugun yuborildi</span></div>
+      <div class="ib-kpi ${st.error ? "bad" : ""}"><b>${st.error}</b><span>xato</span></div>
+      <div class="ib-kpi"><b class="sm">${tm(st.last_sent)}</b><span>oxirgi yuborilgan</span></div>
+      <div class="ib-kpi wide"><span>Qoldiq iBox'dan: ${sk.at ? tm(sk.at) : "—"}</span><span class="small">${stk || ""}</span></div>`;
+    const errs = st.errors || [];
+    $("#ib-errors").innerHTML = errs.length ? `<h3>Yuborilmaganlar</h3>` + errs.map((x) => `<div class="ib-err">
+        <div><b>${KIND[x.kind] || x.kind} #${x.ref_id}</b> <span class="muted small">${tm(x.created_at)} · ${x.tries} marta</span><div class="small">${esc(x.error || "")}</div></div>
+        <div class="row gap"><button type="button" class="btn sm" data-ibr="${x.id}">Qayta yuborish</button><button type="button" class="btn sm ghost" data-ibs="${x.id}">O'tkazish</button></div></div>`).join("") : "";
+    const rec = st.recent || [];
+    $("#ib-recent").innerHTML = rec.length ? `<h3>Oxirgi yuborilganlar</h3>` + rec.map((x) => `<div class="ib-rec"><span>${KIND[x.kind] || x.kind} #${x.ref_id}</span>
+        <span class="muted">${(x.ibox?.done || []).map((d) => `${esc(d.label)} №${esc(d.number ?? d.id ?? "?")}`).join(", ")}</span><span class="muted">${tm(x.sent_at)}</span></div>`).join("") : "";
+    clearTimeout(timer); timer = setTimeout(() => { if (!$("#ib-card").hidden && $("#ib-card").offsetParent) load(); }, 10000);
+  }
+  K.loadIbox = load;
+  document.addEventListener("click", async (e) => {
+    const r = e.target.closest("[data-ibr],[data-ibs]"); if (!r) return;
+    const skip = !!r.dataset.ibs;
+    if (skip && !(await K.uiConfirm("Bu yozuv iBox'ga yuborilmaydi. iBox'da qo'lda kiritgan bo'lsangiz yoki kerak bo'lmasa — o'tkazing.", { ok: "O'tkazish" }))) return;
+    const { error } = await sb.rpc("ibox_retry", { p_id: Number(r.dataset.ibr || r.dataset.ibs), p_skip: skip });
+    if (error) return toast(errText(error), true);
+    toast(skip ? "O'tkazildi" : "Navbatga qaytarildi — 10 soniyada yuboriladi"); load();
+  });
+  $("#ib-form")?.addEventListener("submit", async (e) => {
+    e.preventDefault(); const f = e.target;
+    const mode = f.querySelector("input[name=mode]:checked")?.value || "test";
+    const filials = [...f.querySelectorAll("input[name=fil]:checked")].map((x) => Number(x.value));
+    if (mode === "real" && f.write.checked) {
+      const ok = await K.uiConfirm(`Haqiqiy rejim: endi har bir sotuv, qaytarish va pul harakati iBox'ga YAKUNLANGAN hujjat bo'lib tushadi va iBox qoldig'i/kassasi o'zgaradi.${f.stock.checked ? " Kassa qoldig'i iBox'dan olinadi." : ""}`, { ok: "Ha, yoqish", danger: true });
+      if (!ok) return;
+    }
+    const { error } = await sb.rpc("ibox_live_set", { p: { mode, write: f.write.checked, stock: f.stock.checked && mode === "real", filials } });
+    if (error) return toast(errText(error), true);
+    toast("Saqlandi"); formSet = false; load();
+  });
+})();

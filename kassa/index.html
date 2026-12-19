@@ -10,7 +10,7 @@
 <title>Kiddy POS — Kassa</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=202612171425">
+<link rel="stylesheet" href="style.css?v=202612171426">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#232848">
 <link rel="apple-touch-icon" href="img/k192.png">
@@ -384,6 +384,22 @@
           <div class="row gap"><button type="button" id="bk-now" class="btn primary">Hozir zaxira olish</button><span id="bk-last" class="muted small"></span></div>
           <div id="bk-list" class="small"></div>
         </div>
+        <div id="ib-card" class="card st" hidden>
+          <div class="row between wrap gap"><h2>iBox bilan aloqa</h2><span id="ib-badge" class="pill"></span></div>
+          <p class="muted small">Kassadagi sotuv, qaytarish va barcha pul kirim/chiqimlari iBox'ga yoziladi. Har filial iBox'da o'z filiali, ombori va kassalariga alohida tushadi.</p>
+          <form id="ib-form" class="ib-form">
+            <div class="ib-row"><b>Rejim</b>
+              <label class="ib-opt"><input type="radio" name="mode" value="test"> Sinov — iBox'ga faqat <b>qoralama</b> (qoldiq va kassaga ta'sir qilmaydi)</label>
+              <label class="ib-opt"><input type="radio" name="mode" value="real"> Haqiqiy — <b>yakunlangan</b> hujjatlar</label></div>
+            <div class="ib-row"><b>Filiallar</b><span id="ib-fils" class="row gap wrap"></span></div>
+            <div class="ib-row"><label class="ib-opt"><input type="checkbox" name="write"> iBox'ga yozish yoqilgan</label>
+              <label class="ib-opt"><input type="checkbox" name="stock"> Qoldiqni iBox'dan olish (har 20 soniyada, faqat «Haqiqiy»da)</label></div>
+            <button class="btn primary">Saqlash</button>
+          </form>
+          <div id="ib-stats" class="ib-stats"></div>
+          <div id="ib-errors"></div>
+          <div id="ib-recent" class="small"></div>
+        </div>
       </section>
 
       <section id="ad-jurnal" class="ad" hidden><div class="card" id="au-list"></div></section>
@@ -520,12 +536,12 @@
 <div id="print-area"></div>
 <div id="label-area"></div>
 
-<script type="module" src="app.js?v=202612171425"></script>
-<script type="module" src="app2.js?v=202612171425"></script>
+<script type="module" src="app.js?v=202612171426"></script>
+<script type="module" src="app2.js?v=202612171426"></script>
 <script>
   // internetsiz ishlash: sahifa fayllarini kompyuterda saqlash
   if ("serviceWorker" in navigator && location.protocol === "https:") addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 </script>
-<script type="module" src="app3.js?v=202612171425"></script>
+<script type="module" src="app3.js?v=202612171426"></script>
 </body>
 </html>

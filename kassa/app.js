@@ -1565,7 +1565,7 @@ async function loadSettings() {
   f.nasiya_kassir.checked = b(st.nasiya_kassir ?? true); f.return_kassir.checked = b(st.return_kassir ?? true);
   f.debt_limit.value = Number(st.debt_limit ?? 0); f.return_days.value = Number(st.return_days ?? 14);
   f.dl_kassir.value = dl.kassir ?? 5; f.dl_mudir.value = dl.mudir ?? 15; f.dl_rahbar.value = dl.rahbar ?? 100;
-  loadBackups();
+  loadBackups(); window.KP?.loadIbox?.();
   f.markup_percent.value = Number(st.markup_percent ?? 40); f.price_rounding.value = Number(st.price_rounding ?? 1000); f.points_per_1000.value = Number(st.points_per_1000 ?? 1);
 }
 async function loadBackups() {
