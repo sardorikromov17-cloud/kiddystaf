@@ -10,7 +10,7 @@
 <title>Kiddy POS — Kassa</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=202612171426">
+<link rel="stylesheet" href="style.css?v=202612171427">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#232848">
 <link rel="apple-touch-icon" href="img/k192.png">
@@ -396,6 +396,18 @@
               <label class="ib-opt"><input type="checkbox" name="stock"> Qoldiqni iBox'dan olish (har 20 soniyada, faqat «Haqiqiy»da)</label></div>
             <button class="btn primary">Saqlash</button>
           </form>
+          <div class="ib-tok">
+            <h3>iBox'ga ulash — kassa va kassir</h3>
+            <p class="muted small">Har bir kassa iBox'dagi o'z kassiri nomidan yozadi. iBox'da kassir akkauntiga kiring → profil → <b>«Access token yaratish»</b> → tokenni nusxalab shu yerga qo'ying. Parol kerak emas, token kassada saqlanmaydi (maxfiy omborda turadi).</p>
+            <div id="ib-tok-list"></div>
+            <form id="ib-tok-form" class="row gap wrap ib-tok-form">
+              <label>Filial<select name="fil"></select></label>
+              <label>Kassa<select name="reg"><option value="1">1-kassa</option><option value="2">2-kassa</option></select></label>
+              <label>Kassir (iBox'dagi nomi)<input name="label" placeholder="masalan, Dilnoza"></label>
+              <label class="grow">iBox token<input name="token" type="password" autocomplete="off" placeholder="iBox'dan nusxa olingan token"></label>
+              <button class="btn primary">Ulash</button>
+            </form>
+          </div>
           <div id="ib-stats" class="ib-stats"></div>
           <div id="ib-errors"></div>
           <div id="ib-recent" class="small"></div>
@@ -536,12 +548,12 @@
 <div id="print-area"></div>
 <div id="label-area"></div>
 
-<script type="module" src="app.js?v=202612171426"></script>
-<script type="module" src="app2.js?v=202612171426"></script>
+<script type="module" src="app.js?v=202612171427"></script>
+<script type="module" src="app2.js?v=202612171427"></script>
 <script>
   // internetsiz ishlash: sahifa fayllarini kompyuterda saqlash
   if ("serviceWorker" in navigator && location.protocol === "https:") addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 </script>
-<script type="module" src="app3.js?v=202612171426"></script>
+<script type="module" src="app3.js?v=202612171427"></script>
 </body>
 </html>

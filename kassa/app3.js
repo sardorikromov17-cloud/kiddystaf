@@ -356,3 +356,44 @@ K.afterStart = () => {
     toast("Saqlandi"); formSet = false; load();
   });
 })();
+
+// ===== iBox'ga ulash: kassa → iBox kassir tokeni =====
+(() => {
+  const fn = (id) => (K.getFilials?.() || []).find((x) => x.id == id)?.name || `Filial ${id}`;
+  let poll = null;
+  async function loadTok() {
+    const box = $("#ib-tok-list"); if (!box || $("#ib-card")?.hidden) return;
+    const f = $("#ib-tok-form");
+    if (f && !f.fil.options.length) f.fil.innerHTML = (K.getFilials?.() || []).map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join("");
+    const ro = S.me?.role !== "rahbar"; if (f) f.hidden = ro;
+    const { data, error } = await sb.from("ibox_tokens").select("filial_id,register_no,label,last4,checked_at,check_ok,check_result").order("filial_id").order("register_no");
+    if (error) { box.textContent = errText(error); return; }
+    box.innerHTML = (data || []).length ? (data || []).map((t) => `<div class="ib-tokrow">
+        <b>${esc(fn(t.filial_id))} · ${t.register_no}-kassa</b><span>${esc(t.label || "—")}</span><span class="muted">…${esc(t.last4 || "")}</span>
+        <span class="${t.check_ok ? "ok" : t.check_ok === false ? "bad" : "muted"}">${esc(t.check_result || "")}</span>
+        <span class="row gap"><button type="button" class="btn sm" data-tokc="${t.filial_id}:${t.register_no}">Tekshirish</button>${ro ? "" : `<button type="button" class="btn sm ghost" data-tokd="${t.filial_id}:${t.register_no}">Uzish</button>`}</span></div>`).join("")
+      : `<p class="muted small">Hali ulangan kassa yo'q — hozircha umumiy kalit bilan yoziladi.</p>`;
+    clearTimeout(poll);
+    if ((data || []).some((t) => t.check_ok == null)) poll = setTimeout(loadTok, 3000);
+  }
+  const prev = K.loadIbox; K.loadIbox = async () => { await prev?.(); loadTok(); };
+  $("#ib-tok-form")?.addEventListener("submit", async (e) => {
+    e.preventDefault(); const f = e.target;
+    const tok = f.token.value.trim(); if (!tok) return toast("Tokenni qo'ying", true);
+    const { error } = await sb.rpc("ibox_token_save", { p_filial: Number(f.fil.value), p_reg: Number(f.reg.value), p_label: f.label.value, p_token: tok });
+    f.token.value = "";
+    if (error) return toast(errText(error), true);
+    toast("Ulandi — tekshirilmoqda…"); loadTok();
+  });
+  document.addEventListener("click", async (e) => {
+    const c = e.target.closest("[data-tokc],[data-tokd]"); if (!c) return;
+    const [fil, reg] = (c.dataset.tokc || c.dataset.tokd).split(":").map(Number);
+    if (c.dataset.tokd) {
+      if (!(await K.uiConfirm(`${fn(fil)} · ${reg}-kassa iBox'dan uziladi (umumiy kalit bilan yozishda davom etadi).`, { ok: "Uzish", danger: true }))) return;
+      const { error } = await sb.rpc("ibox_token_delete", { p_filial: fil, p_reg: reg }); if (error) return toast(errText(error), true);
+    } else {
+      const { error } = await sb.rpc("ibox_token_check", { p_filial: fil, p_reg: reg }); if (error) return toast(errText(error), true);
+    }
+    loadTok();
+  });
+})();
