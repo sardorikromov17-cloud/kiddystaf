@@ -308,15 +308,15 @@ K.afterStart = () => {
     const L = st.live || {}; const f = $("#ib-form");
     if (!formSet || !f.contains(document.activeElement)) {
       f.querySelectorAll("input[name=mode]").forEach((r) => { r.checked = r.value === (L.mode || "test"); });
-      f.write.checked = !!L.write; f.stock.checked = !!L.stock;
+      f.write.checked = !!L.write; f.stock.checked = !!L.stock; f.pause.checked = !!L.pause;
       const fils = K.getFilials?.() || [];
       $("#ib-fils").innerHTML = fils.map((x) => `<label class="ib-opt"><input type="checkbox" name="fil" value="${x.id}" ${(L.filials || []).includes(x.id) ? "checked" : ""}><span>${esc(x.name)}</span></label>`).join("");
       formSet = true;
     }
     const ro = S.me?.role !== "rahbar"; f.querySelectorAll("input,button").forEach((x) => { x.disabled = ro; });
     const b = $("#ib-badge");
-    b.textContent = !L.write ? "O'chiq" : L.mode === "real" ? "● Haqiqiy" : "● Sinov (qoralama)";
-    b.className = "pill " + (!L.write ? "" : L.mode === "real" ? "ib-real" : "ib-test");
+    b.textContent = !L.write ? "O'chiq" : L.pause ? "⏸ To'xtatilgan — navbatda yig'ilmoqda" : L.mode === "real" ? "● Haqiqiy" : "● Sinov (qoralama)";
+    b.className = "pill " + (!L.write ? "" : L.pause ? "ib-test" : L.mode === "real" ? "ib-real" : "ib-test");
     const sk = st.stock || {};
     const stk = Object.entries(sk).filter(([k]) => /^\d+$/.test(k)).map(([k, v]) => `${esc((K.getFilials?.() || []).find((x) => x.id == k)?.name || k)}: ${v.error ? "❗ " + esc(v.error) : v.skip ? esc(v.skip) : `${v.rows} xil, ${v.changed} o'zgardi`}`).join("<br>");
     $("#ib-stats").innerHTML = `
@@ -351,7 +351,7 @@ K.afterStart = () => {
       const ok = await K.uiConfirm(`Haqiqiy rejim: endi har bir sotuv, qaytarish va pul harakati iBox'ga YAKUNLANGAN hujjat bo'lib tushadi va iBox qoldig'i/kassasi o'zgaradi.${f.stock.checked ? " Kassa qoldig'i iBox'dan olinadi." : ""}`, { ok: "Ha, yoqish", danger: true });
       if (!ok) return;
     }
-    const { error } = await sb.rpc("ibox_live_set", { p: { mode, write: f.write.checked, stock: f.stock.checked && mode === "real", filials } });
+    const { error } = await sb.rpc("ibox_live_set", { p: { mode, write: f.write.checked, stock: f.stock.checked && mode === "real", filials, pause: f.pause.checked } });
     if (error) return toast(errText(error), true);
     toast("Saqlandi"); formSet = false; load();
   });
@@ -395,5 +395,104 @@ K.afterStart = () => {
       const { error } = await sb.rpc("ibox_token_check", { p_filial: fil, p_reg: reg }); if (error) return toast(errText(error), true);
     }
     loadTok();
+  });
+})();
+
+// ===== Filiallar ↔ iBox (filial, ombor, mijoz, kassalar) xaritasi =====
+(() => {
+  const METHODS = [["naqd", "Naqd"], ["uzcard", "Uzcard"], ["humo", "Humo"], ["click", "Click"], ["otkazma", "O'tkazma"], ["visa", "Visa"], ["mastercard", "Mastercard"], ["usd", "Dollar"]];
+  let MAP = {}, FILS = [], LK = {}; // LK[iboxFilial] = lookup natijasi
+  const opt = (arr) => (arr || []).map((x) => `<option value="${x.id}">${esc(x.name || "")}${x.n ? ` · ${x.n} ta hujjat` : ""}${x.active === false ? " (nofaol)" : ""}</option>`).join("");
+  const num = (v) => { const n = parseInt(String(v || "").trim(), 10); return Number.isFinite(n) && n > 0 ? n : null; };
+  async function loadMap() {
+    const box = $("#ib-map"); if (!box || $("#ib-card")?.hidden) return;
+    const ro = S.me?.role !== "rahbar"; $("#ib-fil-add").hidden = ro;
+    const [{ data: st }, { data: fl }] = await Promise.all([
+      sb.from("pos_settings").select("value").eq("key", "ibox_map").maybeSingle(),
+      sb.from("filials").select("id,name,registers").order("id")]);
+    MAP = st?.value || {}; FILS = fl || [];
+    const anyIb = Number(Object.values(MAP).find((m) => m?.ibox_filial)?.ibox_filial || 7);
+    const { data: g } = await sb.rpc("ibox_lookup_get", { p_ibox_filial: anyIb });
+    const ibFils = g?.filials || [];
+    box.innerHTML = FILS.map((f) => {
+      const m = MAP[f.id] || {}; const regs = Math.max(1, f.registers || 1);
+      return `<form class="ib-fil" data-fil="${f.id}">
+        <div class="ib-fil-h"><b>${esc(f.name)}</b><span class="muted small">kassa filiali #${f.id}</span>
+          <label class="ib-inl">Kassalar soni<input name="regs" type="number" min="1" max="9" value="${regs}" ${ro ? "disabled" : ""}></label></div>
+        <div class="ib-grid">
+          <label>iBox filiali<input name="ibox_filial" list="ibl-fil" value="${m.ibox_filial ?? ""}" placeholder="raqam" ${ro ? "disabled" : ""}></label>
+          <button type="button" class="btn sm" data-lk="${f.id}" ${ro ? "disabled" : ""}>iBox'dan yuklash</button>
+          <label>Ombor<input name="warehouse" list="ibl-wh-${f.id}" value="${m.warehouse ?? ""}" placeholder="raqam" ${ro ? "disabled" : ""}></label>
+          <label>Sotuv mijozi (outlet)<input name="outlet" list="ibl-ou-${f.id}" value="${m.outlet ?? ""}" placeholder="raqam" ${ro ? "disabled" : ""}></label>
+          <label>Xarajat mijozi<input name="expense_outlet" list="ibl-eo-${f.id}" value="${m.expense_outlet ?? ""}" placeholder="raqam" ${ro ? "disabled" : ""}></label>
+        </div>
+        <div class="ib-lkmsg small" data-msg="${f.id}"></div>
+        <table class="ib-cb"><thead><tr><th>Kassa</th>${METHODS.map(([, n]) => `<th>${n}</th>`).join("")}</tr></thead><tbody>
+          ${Array.from({ length: regs }, (_, i) => i + 1).map((r) => `<tr><td>${r}-kassa</td>${METHODS.map(([k]) =>
+            `<td><input name="cb_${r}_${k}" list="ibl-cb-${f.id}" value="${m.cashbox?.[r]?.[k] ?? ""}" ${ro ? "disabled" : ""}></td>`).join("")}</tr>`).join("")}
+        </tbody></table>
+        <datalist id="ibl-wh-${f.id}"></datalist><datalist id="ibl-ou-${f.id}"></datalist><datalist id="ibl-eo-${f.id}"></datalist><datalist id="ibl-cb-${f.id}"></datalist>
+        ${ro ? "" : `<div class="row gap"><button class="btn primary sm">Saqlash</button><span class="muted small">Shu kassada ishlatiladigan har bir to'lov turiga iBox kassasini tanlang — tanlanmagan bo'lsa hujjat «Yuborilmaganlar»ga tushadi.</span></div>`}
+      </form>`;
+    }).join("") + `<datalist id="ibl-fil">${opt(ibFils)}</datalist>`;
+    for (const f of FILS) { const ib = MAP[f.id]?.ibox_filial; if (ib) fillLk(f.id, ib, false); }
+  }
+  async function fillLk(fid, ib, request) {
+    const msg = document.querySelector(`[data-msg="${fid}"]`); if (!msg) return;
+    if (request) {
+      msg.textContent = "iBox'dan o'qilmoqda…";
+      const { error } = await sb.rpc("ibox_lookup_request", { p_ibox_filial: ib }); if (error) { msg.textContent = errText(error); return; }
+    }
+    for (let i = 0; i < (request ? 30 : 1); i++) {
+      if (request) await new Promise((r) => setTimeout(r, 2000));
+      const { data } = await sb.rpc("ibox_lookup_get", { p_ibox_filial: ib });
+      const d = data?.data;
+      if (data?.filials) { const dl = $("#ibl-fil"); if (dl) dl.innerHTML = opt(data.filials); }
+      if (!d || d.loading) continue;
+      LK[ib] = d;
+      $(`#ibl-wh-${fid}`).innerHTML = opt(d.warehouses); $(`#ibl-ou-${fid}`).innerHTML = opt(d.outlets);
+      $(`#ibl-eo-${fid}`).innerHTML = opt(d.expense_outlets); $(`#ibl-cb-${fid}`).innerHTML = opt(d.cashboxes);
+      const fn = (data.filials || []).find((x) => x.id == ib)?.name;
+      msg.innerHTML = d.access === false ? `<span class="bad">❗ ${esc(d.error || "Ruxsat yo'q")}</span>`
+        : d.error ? `<span class="bad">❗ ${esc(d.error)}</span>`
+        : `<span class="ok">✓ iBox filial ${ib}${fn ? " — " + esc(fn) : ""}: ${d.warehouses?.length || 0} ombor, ${d.cashboxes?.length || 0} kassa, ${d.outlets?.length || 0} mijoz topildi</span> <span class="muted">(maydonga bosing — ro'yxat chiqadi)</span>`;
+      return;
+    }
+    if (request) msg.textContent = "iBox javob bermadi — keyinroq qayta urinib ko'ring";
+  }
+  const prev = K.loadIbox; K.loadIbox = async () => { await prev?.(); loadMap(); };
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-lk]"); if (!b) return;
+    const form = b.closest("form"); const ib = num(form.ibox_filial.value);
+    if (!ib) return toast("Avval iBox filial raqamini tanlang", true);
+    fillLk(b.dataset.lk, ib, true);
+  });
+  document.addEventListener("submit", async (e) => {
+    const form = e.target.closest(".ib-fil"); if (!form) return; e.preventDefault();
+    const fid = form.dataset.fil, regs = Math.max(1, Math.min(9, num(form.regs.value) || 1));
+    const m = { ...(MAP[fid] || {}) };
+    for (const k of ["ibox_filial", "warehouse", "outlet", "expense_outlet"]) m[k] = num(form[k].value);
+    if (!m.ibox_filial || !m.warehouse || !m.outlet) return toast("iBox filiali, ombor va sotuv mijozi majburiy", true);
+    m.cashbox = {};
+    for (let r = 1; r <= regs; r++) { m.cashbox[r] = {}; for (const [k] of METHODS) { const v = num(form[`cb_${r}_${k}`]?.value); if (v) m.cashbox[r][k] = v; } }
+    if (!m.cashbox[1]?.naqd) return toast("Kamida 1-kassa uchun «Naqd» kassasini tanlang", true);
+    const old = MAP[fid] || {};
+    const big = old.ibox_filial && (old.ibox_filial != m.ibox_filial || old.warehouse != m.warehouse);
+    if (big && !(await K.uiConfirm(`Diqqat: filial iBox'da boshqa filial/omborga o'tkaziladi (${old.ibox_filial}/${old.warehouse} → ${m.ibox_filial}/${m.warehouse}). Navbatdagi hamma hujjatlar yangi joyga ketadi, qoldiq iBox'dan yoqilgan bo'lsa — kassa qoldig'i yangi ombor bo'yicha almashadi.`, { ok: "Ha, almashtirish", danger: true }))) return;
+    const next = { ...MAP, [fid]: m };
+    const fRow = FILS.find((x) => x.id == fid);
+    if (fRow && fRow.registers !== regs) { const { error } = await sb.rpc("kp_filial_set", { p_id: Number(fid), p_name: null, p_registers: regs }); if (error) return toast(errText(error), true); }
+    const { error } = await sb.rpc("kp_setting_save", { p_key: "ibox_map", p_value: next });
+    if (error) return toast(errText(error), true);
+    toast("Saqlandi ✓"); loadMap();
+  });
+  $("#ib-fil-add")?.addEventListener("click", async () => {
+    const v = await K.modal({ title: "Yangi kassa filiali", ok: "Qo'shish",
+      body: `<label>Filial nomi<input name="n" placeholder="masalan, KIDDY YANGI DO'KON" autofocus></label>
+        <div class="frow"><label>Kassalar soni<input name="r" type="number" min="1" max="9" value="1"></label>
+        <label>Narxlar qaysi filialdan nusxalansin<select name="c">${FILS.map((f) => `<option value="${f.id}">${esc(f.name)}</option>`).join("")}</select></label></div>
+        <p class="muted small">Qo'shilgach, quyida uning iBox filiali, ombori va kassalarini tanlaysiz. Xodimlarni shu filialga Admin → Xodimlar'da biriktirasiz.</p>`,
+      onOk: async (f) => { const { data, error } = await sb.rpc("kp_filial_add", { p_name: f.n.value, p_registers: Number(f.r.value) || 1, p_copy_from: Number(f.c.value) || 1 }); if (error) throw error; return data; } });
+    if (v) { toast("Filial qo'shildi — sahifa yangilanadi"); setTimeout(() => location.reload(), 900); }
   });
 })();

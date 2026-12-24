@@ -10,7 +10,7 @@
 <title>Kiddy POS — Kassa</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=202612171430">
+<link rel="stylesheet" href="style.css?v=202612171431">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#232848">
 <link rel="apple-touch-icon" href="img/k192.png">
@@ -393,7 +393,8 @@
               <label class="ib-opt"><input type="radio" name="mode" value="real"><span>Haqiqiy — <b>yakunlangan</b> hujjatlar</span></label></div>
             <div class="ib-row"><b>Filiallar</b><span id="ib-fils" class="row gap wrap"></span></div>
             <div class="ib-row"><label class="ib-opt"><input type="checkbox" name="write"> iBox'ga yozish yoqilgan</label>
-              <label class="ib-opt"><input type="checkbox" name="stock"> Qoldiqni iBox'dan olish (har 20 soniyada, faqat «Haqiqiy»da)</label></div>
+              <label class="ib-opt"><input type="checkbox" name="stock"> Qoldiqni iBox'dan olish (har 20 soniyada, faqat «Haqiqiy»da)</label>
+              <label class="ib-opt"><input type="checkbox" name="pause"><span>⏸ Yuborishni to'xtatib turish — hujjatlar navbatda yig'iladi, yoqilganda hammasi ketadi</span></label></div>
             <button class="btn primary">Saqlash</button>
           </form>
           <div class="ib-tok">
@@ -407,6 +408,11 @@
               <label class="grow">iBox token<input name="token" type="password" autocomplete="off" placeholder="iBox'dan nusxa olingan token"></label>
               <button class="btn primary">Ulash</button>
             </form>
+          </div>
+          <div class="ib-tok">
+            <div class="row between wrap gap"><h3>Filiallar va iBox omborlari</h3><button type="button" class="btn sm" id="ib-fil-add">+ Yangi kassa filiali</button></div>
+            <p class="muted small">Har kassa filiali iBox'dagi qaysi filial, ombor, mijoz va kassalarga yozishini shu yerda tanlaysiz. iBox'da yangi ombor yoki filial ochilsa — «iBox'dan yuklash»ni bosing, ro'yxatda chiqadi; ro'yxatda bo'lmasa raqamini qo'lda yozish mumkin.</p>
+            <div id="ib-map"></div>
           </div>
           <div id="ib-stats" class="ib-stats"></div>
           <div id="ib-errors"></div>
@@ -548,13 +554,13 @@
 <div id="print-area"></div>
 <div id="label-area"></div>
 
-<script type="module" src="app.js?v=202612171430"></script>
-<script type="module" src="app2.js?v=202612171430"></script>
+<script type="module" src="app.js?v=202612171431"></script>
+<script type="module" src="app2.js?v=202612171431"></script>
 <script>
   // internetsiz ishlash: sahifa fayllarini kompyuterda saqlash
   if ("serviceWorker" in navigator && location.protocol === "https:") addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 </script>
-<script defer src="anim.js?v=3"></script>
-<script type="module" src="app3.js?v=202612171430"></script>
+<script defer src="anim.js?v=4"></script>
+<script type="module" src="app3.js?v=202612171431"></script>
 </body>
 </html>
