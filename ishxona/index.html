@@ -100,6 +100,10 @@ table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}td,th{pa
 .card.scroll{overflow-x:auto;padding:10px 12px}.scroll table{white-space:nowrap;font-size:11.5px;margin:0}.link{min-height:24px;padding:0;font-weight:600;font-size:12px;text-decoration:underline;text-underline-offset:3px}td.bad,small.bad{color:#D93025;font-weight:600}
 .cols.three{margin:0 -16px -15px}.card>.cols.three:first-child{margin:-15px -16px}h2+small+.cols.three{margin-top:12px}.printonly{display:none}
 @media print{.printonly{display:block}.card.scroll{overflow:visible}.scroll table{white-space:normal}}
+#app.chatpage{height:100vh;height:100dvh;overflow:hidden;gap:8px;padding-bottom:calc(142px + env(safe-area-inset-bottom))}
+#app.chatpage>*{flex:none;animation:none}#app.chatpage .chathead{position:static;margin:0;padding:0;background:none}
+#app.chatpage #chatlist{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;justify-content:flex-start;padding:2px 2px 8px}
+#chatlist>*{flex:none}
 select.dd-src{display:none}
 .dd{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;font-weight:500;white-space:nowrap;overflow:hidden}
 .dd span{overflow:hidden;text-overflow:ellipsis}.dd svg{flex:none;transition:transform .3s}.dd[aria-expanded=true] svg{transform:rotate(180deg)}
@@ -135,7 +139,8 @@ let OK=false, S=null, Y=Array(12).fill(0), V={page:'home',id:null,note:'',setup:
 
 async function rpc(fn,body){
  if(DEMO)return fn=='ish_x'?demoX(body):fn=='ish_y'?demoY(body):fn=='ish_z'?demoZ(body):demo(fn,body);
- const r=await fetch(URL_+fn,{method:'POST',headers:{apikey:ANON,'Content-Type':'application/json'},body:JSON.stringify(body)});
+ const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),12000);
+ const r=await fetch(URL_+fn,{signal:ac.signal,method:'POST',headers:{apikey:ANON,'Content-Type':'application/json'},body:JSON.stringify(body)}).finally(()=>clearTimeout(tm));
  if(!r.ok)throw new Error(r.status);return r.json();
 }
 async function api(action,p={}){
@@ -319,7 +324,7 @@ async function yapi(action,p={}){
 }
 async function loadFaces(){const d=await yapi('photos');if(d){X.photos=d.photos||{};X.mgr=d.mgr}await zsched()}
 const chatTabs=()=>{const list=[[0,'Umumiy'],...S.branches.filter(b=>boss()||b.id==X.mybr).map(b=>[b.id,b.name])];return `<div class="tabs">${list.map(([id,n])=>`<button class="pill${X.cb==id?' on':''}" data-a="ytab" data-id="${id}">${esc(n)}</button>`).join('')}</div>`};
-const chatList=()=>{const m=X.extra.chat;if(!m)return '<small>Yuklanmoqda...</small>';return m.map(x=>`<div class="line${x.mine?' me':''}">${x.mine?'':`<span class="round mini" style="background:${COL[x.emp%6]};color:#fff">${face(x.emp,x.w)}</span>`}<div class="msg${x.mine?' me':''}">${x.mine?'':`<b>${esc(x.w)}</b><br>`}${esc(x.t)}<time>${x.at}</time></div></div>`).join('')||"<small style=\"text-align:center\">Hali xabar yo'q. Birinchi bo'lib yozing.</small>"};
+const chatList=()=>{const m=X.extra.chat||X.cache[X.cb];if(!m)return '<small>Yuklanmoqda...</small>';return m.map(x=>`<div class="line${x.mine?' me':''}">${x.mine?'':`<span class="round mini" style="background:${COL[x.emp%6]};color:#fff">${face(x.emp,x.w)}</span>`}<div class="msg${x.mine?' me':''}">${x.mine?'':`<b>${esc(x.w)}</b><br>`}${esc(x.t)}<time>${x.at}</time></div></div>`).join('')||"<small style=\"text-align:center\">Hali xabar yo'q. Birinchi bo'lib yozing.</small>"};
 const info=(id,i)=>`<div class="card form"><h2>Shaxsiy ma'lumotlar</h2>${inp('i_birth',"Tug'ilgan sana",`type="date" value="${esc(i.birth||'')}"`)}${inp('i_address','Yashash manzili',`value="${esc(i.address||'')}"`)}${inp('i_phone2',"Qo'shimcha telefon (yaqini)",`type="tel" value="${esc(i.phone2||'')}"`)}${inp('i_start','Ishga kirgan sana',`type="date" value="${esc(i.start||'')}"`)}${inp('i_size',"Forma o'lchami",`value="${esc(i.size||'')}"`)}<button class="btn" data-a="yinfo" data-id="${id}">Ma'lumotlarni saqlash</button></div>`;
 const faceBox=(id,name)=>`<label class="facebox"><span class="round big-face" style="background:${COL[id%6]};color:#fff">${face(id,name)}</span><span class="cam">${ic('cam',16)}</span><input type="file" class="av_" data-id="${id}" accept="image/*" aria-label="Rasm qo'yish"></label>`;
 Object.assign(P,{
@@ -333,7 +338,7 @@ const oldEmp=P.emp,oldProfile=P.profile;
 P.emp=()=>{const e=emp(V.id),h=S.pays.filter(p=>p.emp==e.id),i=X.extra.info;return head('Profil','emps')+`<div class="card glow" style="text-align:center">${faceBox(e.id,e.name)}<h1>${esc(e.name)}</h1><small>${esc(e.role)} · ${esc(br(e.branch))} · +998 ${esc(e.phone)}</small></div>`+limit('Shu oy berildi',tag(status(e.id)),paid(e.id),money(e.pay),e.pay?paid(e.id)/e.pay:0)+schedCard(e)+h.map(p=>`<div class="card row"><div><b>${money(p.sum)} so'm</b><small>${p.type} · ${p.d}</small></div></div>`).join('')+`<button class="btn" ${go('pay',e.id)}>Oylik yozish</button>`+(i?info(e.id,i)+`<button class="btn alt" data-a="ymgr" data-id="${e.id}" data-on="${i.mgr!='true'}">${i.mgr=='true'?'Menejer huquqi yoqilgan ✓ (o\'chirish)':'Menejer huquqini berish'}</button>`:'')+inp('pw','Yangi parol','autocomplete="off"')+`<button class="btn alt" data-a="setpass" data-id="${e.id}">Parolni almashtirish</button><button class="btn alt" data-a="deact" data-id="${e.id}">${V.sure==e.id?'Tasdiqlash uchun yana bosing':'Ishdan chiqarish'}</button>`};
 P.profile=()=>oldProfile().replace(/<span class="round"[^]*?<\/span>/,()=>faceBox(S.me.id,S.me.name))+(X.extra.info?info(S.me.id,X.extra.info):'');
 async function yload(page,e){
- if(page=='chat'){const d=await yapi('chat',{branch:X.cb});if(d){e.chat=d.msgs;X.mybr=d.mybranch}}
+ if(page=='chat'){const d=await yapi('chat',{branch:X.cb});if(d){e.chat=d.msgs;X.cache[X.cb]=d.msgs;X.mybr=d.mybranch}}
  if(page=='results')e.results=((await yapi('results'))||{}).results;
  if(page=='payhist')e.pays=((await yapi('payhist'))||{}).pays;
  if(page=='months')e.months=((await yapi('months'))||{}).months;
@@ -357,8 +362,10 @@ document.addEventListener('change',async e=>{const el=e.target;if(!el.classList?
  const k=keep();render(false);restore(k);if(OK){OK=false;party()}
 });
 /* chat: pastga tushish va yangi xabarlar */
-function chatDown(){if(S&&V.page=='chat')requestAnimationFrame(()=>scrollTo(0,document.documentElement.scrollHeight))}
-setInterval(async()=>{if(!S||V.page!='chat'||document.hidden||busy)return;const b=X.cb;try{const d=await yapi('chat',{branch:b});if(!d||b!=X.cb||V.page!='chat')return;if(JSON.stringify(d.msgs)!=JSON.stringify(X.extra.chat)){X.extra.chat=d.msgs;const l=document.getElementById('chatlist');if(l){l.innerHTML=chatList();chatDown()}}}catch(_){}},6000);
+function chatDown(){if(S&&V.page=='chat')requestAnimationFrame(()=>{scrollTo(0,0);const l=document.getElementById('chatlist');if(l)l.scrollTop=l.scrollHeight})}
+X.cache={};let polling=false;
+setInterval(async()=>{if(!S||V.page!='chat'||document.hidden||busy||polling)return;polling=true;const b=X.cb;
+ try{const d=await yapi('chat',{branch:b});if(d&&b==X.cb&&V.page=='chat'&&JSON.stringify(d.msgs)!=JSON.stringify(X.cache[b])){X.extra.chat=X.cache[b]=d.msgs;const l=document.getElementById('chatlist');if(l){const end=l.scrollHeight-l.scrollTop-l.clientHeight<80;l.innerHTML=chatList();if(end)chatDown()}}}catch(_){}finally{polling=false}},6000);
 document.addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.id=='m'){e.preventDefault();document.querySelector('[data-a=ysay]')?.click()}});
 
 /* ---------- ish vaqti, smena, dam olish va davomat hisoboti ---------- */
@@ -428,6 +435,7 @@ function paint(anim){
  const app=document.getElementById('app'),nv=document.getElementById('nv');
  const note=V.note?`<div class="card" role="status">${esc(V.note)}</div>`:'';
  app.classList.toggle('enter',!!anim);
+ app.classList.toggle('chatpage',!!S&&V.page=='chat');
  if(!S){app.innerHTML=note+(token?'<small>Yuklanmoqda...</small><button class="btn alt" data-a="retry">Qayta urinish</button>':P.login());nv.innerHTML='';return}
  app.innerHTML=note+P[V.page]();
  app.classList.toggle('ring',S.reqs.some(r=>r.s=='yangi'));
@@ -521,7 +529,7 @@ async function act(d,b){
  if(a=='demo'){token=d.r;await enter();return 'done'}
  if(a=='login'||a=='setup'){const r=a=='login'?await rpc('ish_login',{p_phone:val('ph'),p_pass:val('pw')}):await rpc('ish_setup',{p_code:val('code'),p_name:val('n'),p_phone:val('ph'),p_pass:val('pw')});if(r.error){V.note=r.error;return}setToken(r.token);await enter();return 'done'}
  if(a=='retry'){await enter();return 'done'}
- if(a=='logout'){if(V.out!==true){V.out=true;V.note='Chiqish uchun yana bir marta bosing.';return}V.out=false;try{await api('logout')}finally{setToken(null);S=null}return 'anim'}
+ if(a=='logout'){if(V.out!==true){V.out=true;V.note='Chiqish uchun yana bir marta bosing.';return}V.out=false;try{await api('logout')}finally{setToken(null);S=null;X.cache={}}return 'anim'}
  if(a=='mark'){await api('mark',S.me.boss?{id:+d.id}:await where());return}
  if(a=='branchloc'){const g=await where();if(!g.lat){V.note='Joylashuv olinmadi. Ruxsat bering.';return}if(await api('branchloc',{id:+d.id,...g}))V.note='Joylashuv saqlandi.';return}
  if(a=='quick'){if(!V.to||!num('s0')){V.note='Xodimni tanlang va summani yozing.';return}if(await api('pay',{id:V.to,type:'Avans',sum:num('s0')})){V.note='Avans yozildi.';V.to=null;return 'anim'}return}
