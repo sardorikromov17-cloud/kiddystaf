@@ -1336,6 +1336,18 @@ $("#qt-load").onclick = async () => {
   loadReturnReceipt(data);
 };
 const methodSelect = (withDebt) => `<label>Pul qaytarish usuli<select name="method">${moneyMethods().map((m) => `<option value="${m.code}">${esc(m.name)}</option>`).join("")}${withDebt ? `<option value="qarz">Mijoz qarzidan ayirish</option>` : ""}</select></label>`;
+// 24.12: pulni bir nechta usulda qaytarish (naqd + Humo ...)
+const splitBox = () => `<div class="qt-split"><button type="button" class="btn sm" id="qt-split-on">Pulni bo'lib qaytarish</button>
+  <div id="qt-split" hidden><div class="qt-sp">${moneyMethods().map((m) => `<label>${esc(m.name)}<span class="row gap"><input type="number" min="0" step="1000" data-sp="${esc(m.code)}" placeholder="0"><button type="button" class="btn sm" data-sprest="${esc(m.code)}" title="Qolgan summani shunga yozish">qolgani</button></span></label>`).join("")}</div>
+  <div class="row between gap"><span id="qt-spleft"></span><button type="button" class="btn link" id="qt-split-off">bitta usulda qaytarish</button></div></div></div>`;
+const splitOn = () => { const b = $("#qt-split"); return !!b && !b.hidden; };
+const splitPays = () => $$("#qt-split [data-sp]").map((i) => ({ method: i.dataset.sp, amount: Number(i.value) || 0 })).filter((x) => x.amount);
+function splitToggle(on) {
+  if (!$("#qt-split")) return;
+  $("#qt-split").hidden = !on; $("#qt-split-on").hidden = on; $("#qt-form").method.closest("label").hidden = on;
+  if (!on) $$("#qt-split [data-sp]").forEach((i) => (i.value = ""));
+  qtCalc();
+}
 const REASONS = ["Nuqsonli / singan", "Yoqmadi", "O'lchami / yoshi to'g'ri kelmadi", "Noto'g'ri tovar berilgan", "Boshqa"];
 const reasonField = () => `<label>Sabab<select name="reason">${REASONS.map((x) => `<option>${x}</option>`).join("")}</select></label><label class="grow">Izoh<input name="note"></label>`;
 function loadReturnReceipt(r) {
@@ -1348,7 +1360,7 @@ function loadReturnReceipt(r) {
     <table class="tbl"><tr><th>Tovar</th><th class="r">Sotilgan</th><th class="r">Qaytgan</th><th class="r">Narx (chegirma bilan)</th><th>Qaytariladi</th></tr>
     ${r.items.map((i, k) => { const left = i.qty - i.returned_qty; return `<tr><td>${esc(i.name)}</td><td class="r">${fmt(i.qty)}</td><td class="r">${fmt(i.returned_qty)}</td><td class="r">${fmt(i.net_price)}</td>
       <td>${left > 0 ? `<span class="row gap"><input type="number" min="0" max="${left}" value="0" data-k="${k}" style="width:80px"><button type="button" class="btn fill" data-all="${k}">hammasi (${fmt(left)})</button></span>` : "—"}</td></tr>`; }).join("")}</table>
-    <div class="row gap wrap end">${reasonField()}${methodSelect(!!r.customer && Number(r.customer.debt) > 0)}</div>
+    <div class="row gap wrap end">${reasonField()}${methodSelect(!!r.customer && Number(r.customer.debt) > 0)}</div>${nasiya ? "" : splitBox()}
     ${nasiya ? `<p class="muted small">Bu chek qarzga sotilgan (${fmt(nasiya)}). Mijoz hali to'lamagan qism avval uning qarzidan ayiriladi, pul faqat qolganiga qaytariladi.</p>` : ""}
     <div class="change">Qaytariladi: <b id="qt-sum">0</b> so'm</div>
     <div class="row end gap"><button type="button" class="btn" id="qt-cancel">Bekor</button><button class="btn primary big">Qaytarishni tasdiqlash</button></div>`;
@@ -1363,7 +1375,7 @@ $("#qt-nochek").onclick = () => {
       <label>Mijoz (ixtiyoriy)<input id="qt-phone" placeholder="Ism yoki telefon"></label><button type="button" class="btn" id="qt-cust">Topish</button></div>
     <div id="qt-sugg" class="row gap wrap"></div><div id="qt-custbox" class="muted"></div>
     <table class="tbl" id="qt-items"></table>
-    <div class="qt-bot">${reasonField()}${methodSelect(false)}</div>
+    <div class="qt-bot">${reasonField()}${methodSelect(false)}</div>${splitBox()}
     <div class="change">Qaytariladi: <b id="qt-sum">0</b> so'm</div>
     <div class="row end gap"><button type="button" class="btn" id="qt-cancel">Bekor</button><button class="btn primary big">Qaytarishni tasdiqlash</button></div>`;
   renderQtItems(); $("#qt-q").focus();
@@ -1371,7 +1383,7 @@ $("#qt-nochek").onclick = () => {
 function renderQtItems() {
   $("#qt-items").innerHTML = !QT.items.length ? `<tr><td class="muted" style="padding:18px 8px;text-align:center">Qaytariladigan tovarni yuqoridan qidirib qo'shing</td></tr>` : `<tr><th>Tovar</th><th>Soni</th><th>Narx</th><th class="r">Summa</th><th></th></tr>` + QT.items.map((i, k) =>
     `<tr><td>${esc(i.name)}</td><td><input type="number" min="1" value="${i.qty}" data-q="${k}" style="width:70px"></td>
-     <td><input type="number" min="0" value="${i.price}" data-p="${k}" style="width:110px"></td><td class="r">${fmt(i.qty * i.price)}</td>
+     <td><input type="number" min="0" value="${i.price}" data-p="${k}" style="width:110px"></td><td class="r" data-sum="${k}">${fmt(i.qty * i.price)}</td>
      <td><button type="button" class="btn link" data-rm="${k}">✕</button></td></tr>`).join("");
   qtCalc();
 }
@@ -1382,13 +1394,24 @@ $("#qt-form").addEventListener("input", (e) => {
     $("#qt-sugg").innerHTML = list.filter(Boolean).map((p) => `<button type="button" class="btn" data-add="${p.id}">${esc(p.name)} · ${p.price != null ? fmt(p.price) : "narx yo'q"}</button>`).join("");
     return;
   }
-  if (QT?.mode === "tovar" && e.target.dataset.q) { QT.items[e.target.dataset.q].qty = Math.max(1, Number(e.target.value) || 1); }
-  if (QT?.mode === "tovar" && e.target.dataset.p) { QT.items[e.target.dataset.p].price = Math.max(0, Number(e.target.value) || 0); }
+  // son yoki narx o'zgarsa — qator summasi ham darrov yangilanadi (24.12); bo'sh katak = 0, tasdiqlashda so'raladi
+  const ds = e.target.dataset; const k = ds.q ?? ds.p;
+  if (QT?.mode === "tovar" && k !== undefined) {
+    const it = QT.items[k];
+    if (ds.q !== undefined) it.qty = Math.max(0, Number(e.target.value) || 0); else it.price = Math.max(0, Number(e.target.value) || 0);
+    const cell = $(`#qt-items [data-sum="${k}"]`); if (cell) cell.textContent = fmt(it.qty * it.price);
+  }
   qtCalc();
 });
 $("#qt-form").addEventListener("click", async (e) => {
   const t = e.target;
   if (t.id === "qt-cancel") { $("#qt-form").hidden = true; QT = null; return; }
+  if (t.id === "qt-split-on") { splitToggle(true); $("#qt-split [data-sp]").focus(); return; }
+  if (t.id === "qt-split-off") return splitToggle(false);
+  if (t.dataset.sprest) {
+    const inp = $(`#qt-split [data-sp="${t.dataset.sprest}"]`); inp.value = ""; const left = qtCalc() - splitPays().reduce((a, x) => a + x.amount, 0);
+    inp.value = left > 0 ? left : ""; qtCalc(); return;
+  }
   if (t.dataset.all !== undefined) { const inp = $(`#qt-form [data-k="${t.dataset.all}"]`); inp.value = inp.max; qtCalc(); }
   if (t.dataset.add) {
     const p = S.products.get(Number(t.dataset.add));
@@ -1405,14 +1428,37 @@ $("#qt-form").addEventListener("click", async (e) => {
     if (data && Number(data.debt) > 0 && ![...sel.options].some((o) => o.value === "qarz")) sel.insertAdjacentHTML("beforeend", `<option value="qarz">Mijoz qarzidan ayirish</option>`);
   }
 });
+$("#qt-form").addEventListener("focusin", (e) => { // katakka bosilsa — eski son belgilanadi, yangisi ustiga yoziladi
+  if (e.target.type !== "number") return;
+  e.target.dataset.was = e.target.value; setTimeout(() => { try { e.target.select(); } catch { /* */ } }, 0);
+});
 $("#qt-form").addEventListener("keydown", (e) => {
-  if (e.target.id === "qt-q" && e.key === "Enter") { e.preventDefault(); $("#qt-sugg [data-add]")?.click(); }
+  if (e.key !== "Enter" || e.target.tagName !== "INPUT") return;
+  e.preventDefault(); // Enter (skaner ham yuboradi) qaytarishni bexosdan tasdiqlab yubormasin
+  if (e.target.id === "qt-q") return $("#qt-sugg [data-add]")?.click();
+  if (e.target.dataset.sp !== undefined) return;
+  if (e.target.id === "qt-phone") return $("#qt-cust").click();
+  if (QT?.mode !== "tovar" || (e.target.dataset.q === undefined && e.target.dataset.p === undefined)) return;
+  // kursor son/narx katagida turganda keyingi tovar skanerlansa — son buzilmasin, tovar qo'shilsin
+  const q = e.target.dataset.q !== undefined, it = QT.items[e.target.dataset.q ?? e.target.dataset.p], v = e.target.value.trim(), was = e.target.dataset.was ?? "";
+  const pid = S.byBarcode.get(v) || (was && v.startsWith(was) ? S.byBarcode.get(v.slice(was.length)) : null);
+  if (v.length >= 5 && pid) {
+    if (q) it.qty = Number(was) || 1; else it.price = Number(was) || 0;
+    const p = S.products.get(pid), ex = QT.items.find((x) => x.product_id === p.id);
+    if (ex) ex.qty++; else QT.items.push({ product_id: p.id, name: p.name, qty: 1, price: p.price || 0 });
+    renderQtItems();
+  }
+  $("#qt-q").focus();
 });
 function qtCalc() {
   let sum = 0;
   if (QT?.mode === "chek") $$("#qt-form [data-k]").forEach((inp) => { sum += (Number(inp.value) || 0) * QT.r.items[inp.dataset.k].net_price; });
   if (QT?.mode === "tovar") sum = QT.items.reduce((a, i) => a + i.qty * i.price, 0);
   if ($("#qt-sum")) $("#qt-sum").textContent = fmt(sum);
+  if (splitOn()) {
+    const left = sum - splitPays().reduce((a, x) => a + x.amount, 0), el = $("#qt-spleft");
+    el.textContent = left === 0 ? "✓ Summa to'liq bo'lindi" : left > 0 ? `Yana ${fmt(left)} so'm taqsimlanmagan` : `${fmt(-left)} so'm ortiqcha`; el.className = left === 0 ? "ok" : "bad";
+  }
   return sum;
 }
 $("#qt-form").addEventListener("submit", async (e) => {
@@ -1423,14 +1469,17 @@ $("#qt-form").addEventListener("submit", async (e) => {
   if (QT.mode === "chek") items = $$("#qt-form [data-k]").map((inp) => ({ receipt_item_id: QT.r.items[inp.dataset.k].id, qty: Number(inp.value) || 0, name: QT.r.items[inp.dataset.k].name, price: QT.r.items[inp.dataset.k].net_price })).filter((x) => x.qty > 0);
   else items = QT.items.map((i) => ({ product_id: i.product_id, qty: i.qty, price: i.price, name: i.name }));
   if (!items.length) return toast("Qaytariladigan tovar soni kiritilmagan", true);
+  const bad = items.find((i) => !(i.qty > 0) || i.qty > 9999); if (bad) return toast(`Sonini tekshiring: ${bad.name}`, true);
   const sum = qtCalc();
-  if (!(await uiConfirm("", { title: "Qaytarishni tasdiqlash", html: `<b>${fmt(sum)} so'm</b>lik tovar qaytariladi.<br>Usul: <b>${esc(f.method.value === "qarz" ? "Mijoz qarzidan ayirish" : typeName(f.method.value))}</b>`, ok: "Tasdiqlash" }))) return;
+  const split = splitOn(), pays = split ? splitPays() : [];
+  if (split && (pays.some((x) => x.amount < 0) || pays.reduce((a, x) => a + x.amount, 0) !== sum)) return toast("Bo'lingan summa qaytariladigan summaga teng emas", true);
+  if (!(await uiConfirm("", { title: "Qaytarishni tasdiqlash", html: `<b>${fmt(sum)} so'm</b>lik tovar qaytariladi.<br>Usul: <b>${split ? pays.map((x) => `${esc(typeName(x.method))} ${fmt(x.amount)}`).join(" + ") : esc(f.method.value === "qarz" ? "Mijoz qarzidan ayirish" : typeName(f.method.value))}</b>`, ok: "Tasdiqlash" }))) return;
   const p = { client_uuid: uuid(), shift_id: S.shift.id, receipt_id: QT.r?.id ?? null, customer_id: QT.customer?.id ?? null,
-    method: f.method.value, reason, items: items.map(({ name, ...x }) => (QT.mode === "chek" ? { receipt_item_id: x.receipt_item_id, qty: x.qty } : x)) };
+    method: split ? pays[0].method : f.method.value, ...(split ? { pays } : {}), reason, items: items.map(({ name, ...x }) => (QT.mode === "chek" ? { receipt_item_id: x.receipt_item_id, qty: x.qty } : x)) };
   const { data, error } = await sb.rpc("do_return", { p });
   if (error) return toast(errText(error), true);
   printSlip("QAYTARISH #" + data.id, [...(QT.r ? [["Chek", "#" + QT.r.id]] : []), ...items.map((i) => [`${i.name} × ${i.qty}`, fmt(i.qty * i.price)]),
-    ["Jami", fmt(data.total)], ...(Number(data.debt_part) ? [["Qarzdan ayirildi", fmt(data.debt_part)]] : []), ["Pul qaytarildi", fmt(data.cash_back)], ["Sabab", reason]]);
+    ["Jami", fmt(data.total)], ...(Number(data.debt_part) ? [["Qarzdan ayirildi", fmt(data.debt_part)]] : []), ["Pul qaytarildi", fmt(data.cash_back)], ...(pays.length > 1 ? pays.map((x) => ["  " + typeName(x.method), fmt(x.amount)]) : []), ["Sabab", reason]]);
   toast(`Qaytarildi: ${fmt(data.total)}. Pul: ${fmt(data.cash_back)}${Number(data.debt_part) ? ", qarzdan: " + fmt(data.debt_part) : ""}`);
   for (const i of items) { const pid = i.product_id ?? QT.r?.items.find((x) => x.id === i.receipt_item_id)?.product_id; const pr = S.products.get(pid); if (pr) pr.qty += i.qty; }
   $("#qt-form").hidden = true; QT = null; $("#qt-rid").value = "";
@@ -1446,7 +1495,7 @@ async function loadReturns(mode) {
       ${L.map((x) => `<tr><td>${x.id}</td><td>${dt(x.created_at)}</td><td>${x.receipt_id ? `<a href="#" data-open="${x.receipt_id}">#${x.receipt_id}</a>` : `<span class="badge">cheksiz</span>`}</td>
         ${can("rahbar") ? `<td>${esc(x.filial)}</td>` : ""}<td>${esc(x.cashier || "")}</td><td>${esc(x.customer || "")}</td>
         <td>${(x.items || []).map((i) => `${esc(i.name)} × ${fmt(i.qty)}`).join("<br>")}</td>
-        <td>${x.method === "qarz" ? "Qarzdan" : esc(typeName(x.method))}${Number(x.debt_part) && x.method !== "qarz" ? `<br><small>qarzdan ${fmt(x.debt_part)}</small>` : ""}</td>
+        <td>${x.pays?.length ? x.pays.map((p) => `${esc(typeName(p.method))} ${fmt(p.amount)}`).join("<br>") : x.method === "qarz" ? "Qarzdan" : esc(typeName(x.method))}${Number(x.debt_part) && x.method !== "qarz" ? `<br><small>qarzdan ${fmt(x.debt_part)}</small>` : ""}</td>
         <td>${esc(x.reason || "")}</td><td class="r"><b>${fmt(x.total)}</b></td></tr>`).join("")}</table>` : `<p class="muted">Bu davrda qaytarish yo'q</p>`;
   } else {
     const L = data.by_product;
