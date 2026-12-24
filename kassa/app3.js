@@ -427,8 +427,8 @@ K.afterStart = () => {
           <label>Xarajat mijozi<input name="expense_outlet" list="ibl-eo-${f.id}" value="${m.expense_outlet ?? ""}" placeholder="raqam" ${ro ? "disabled" : ""}></label>
         </div>
         <div class="ib-lkmsg small" data-msg="${f.id}"></div>
-        <table class="ib-cb"><thead><tr><th>Kassa</th>${METHODS.map(([, n]) => `<th>${n}</th>`).join("")}</tr></thead><tbody>
-          ${Array.from({ length: regs }, (_, i) => i + 1).map((r) => `<tr><td>${r}-kassa</td>${METHODS.map(([k]) =>
+        <table class="ib-cb"><thead><tr><th>Kassa</th><th title="Bo'sh bo'lsa — yuqoridagi umumiy sotuv mijozi">iBox mijozi</th>${METHODS.map(([, n]) => `<th>${n}</th>`).join("")}</tr></thead><tbody>
+          ${Array.from({ length: regs }, (_, i) => i + 1).map((r) => `<tr><td>${r}-kassa</td><td><input name="ou_${r}" list="ibl-ou-${f.id}" value="${m.outlets?.[r] ?? ""}" placeholder="${m.outlet ?? ""}" ${ro ? "disabled" : ""}></td>${METHODS.map(([k]) =>
             `<td><input name="cb_${r}_${k}" list="ibl-cb-${f.id}" value="${m.cashbox?.[r]?.[k] ?? ""}" ${ro ? "disabled" : ""}></td>`).join("")}</tr>`).join("")}
         </tbody></table>
         <datalist id="ibl-wh-${f.id}"></datalist><datalist id="ibl-ou-${f.id}"></datalist><datalist id="ibl-eo-${f.id}"></datalist><datalist id="ibl-cb-${f.id}"></datalist>
@@ -473,7 +473,8 @@ K.afterStart = () => {
     const m = { ...(MAP[fid] || {}) };
     for (const k of ["ibox_filial", "warehouse", "outlet", "expense_outlet"]) m[k] = num(form[k].value);
     if (!m.ibox_filial || !m.warehouse || !m.outlet) return toast("iBox filiali, ombor va sotuv mijozi majburiy", true);
-    m.cashbox = {};
+    m.cashbox = {}; m.outlets = {};
+    for (let r = 1; r <= regs; r++) { const ou = num(form[`ou_${r}`]?.value); if (ou) m.outlets[r] = ou; }
     for (let r = 1; r <= regs; r++) { m.cashbox[r] = {}; for (const [k] of METHODS) { const v = num(form[`cb_${r}_${k}`]?.value); if (v) m.cashbox[r][k] = v; } }
     if (!m.cashbox[1]?.naqd) return toast("Kamida 1-kassa uchun «Naqd» kassasini tanlang", true);
     const old = MAP[fid] || {};
