@@ -497,3 +497,24 @@ K.afterStart = () => {
     if (v) { toast("Filial qo'shildi — sahifa yangilanadi"); setTimeout(() => location.reload(), 900); }
   });
 })();
+
+// ===== yangi versiya chiqqanini kassaning o'zi aytadi (24.12: eski sahifa ochiq qolib, eski chek chiqqan edi) =====
+(() => {
+  const vers = (html) => [...html.matchAll(/([\w-]+\.(?:js|css))\?v=(\d+)/g)].map((m) => m[1] + m[2]).sort().join("|");
+  const mine = vers(document.documentElement.outerHTML); let shown = false;
+  const check = async () => {
+    if (shown || document.hidden || !navigator.onLine) return;
+    try {
+      const r = await fetch("index.html?_ver=" + Date.now(), { cache: "no-store" }); if (!r.ok) return;
+      const now = vers(await r.text()); if (!now || now === mine || shown) return;
+      shown = true;
+      const b = document.createElement("button"); b.type = "button"; b.id = "new-ver"; b.className = "new-ver";
+      b.innerHTML = "<b>Yangi versiya tayyor</b><span>Yangilash uchun bosing — ochiq cheklar saqlanadi</span>";
+      b.onclick = () => { b.disabled = true; location.reload(); };
+      document.body.appendChild(b);
+    } catch { /* internet yo'q — keyin tekshiramiz */ }
+  };
+  setTimeout(check, 20000); setInterval(check, 120000);
+  document.addEventListener("visibilitychange", check);
+  window.KP.checkVersion = check;
+})();

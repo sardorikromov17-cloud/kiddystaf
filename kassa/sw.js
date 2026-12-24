@@ -1,9 +1,9 @@
 // Kiddy Kassa — internetsiz ishlash uchun Service Worker.
 // Sahifa, uslub, skriptlar, kutubxonalar va tovar rasmlari kompyuterda saqlanadi.
 // Baza so'rovlari (sotuv, qoldiq) hech qachon keshdan olinmaydi — ular navbat orqali ishlaydi.
-const V = "kp-shell-v1";
+const V = "kp-shell-v2";
 const IMG = "kp-img-v1";
-const SHELL = ["./", "index.html", "style.css", "app.js", "app2.js", "app3.js", "config.js", "manifest.webmanifest",
+const SHELL = ["./", "index.html", "style.css", "app.js", "app2.js", "app3.js", "anim.js", "config.js", "manifest.webmanifest",
   "img/k.png", "img/k192.png", "img/kiddy.png"];
 
 self.addEventListener("install", (e) => {
@@ -34,6 +34,7 @@ self.addEventListener("fetch", (e) => {
       .catch(() => caches.match("index.html").then((r) => r || caches.match("./"))));
     return;
   }
+  if (url.searchParams.has("_ver")) return; // versiya tekshiruvi — doim tarmoqdan, keshlanmaydi
   const sameOrigin = url.origin === self.location.origin;
   const cdn = /(^|\.)cdn\.jsdelivr\.net$|fonts\.(googleapis|gstatic)\.com$/.test(url.hostname);
   if (!sameOrigin && !cdn) return;
