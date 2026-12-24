@@ -880,3 +880,4 @@ body.resizing{cursor:col-resize;user-select:none}
 .r-foot{font-size:.88em;margin-top:6px}
 .r-jami.xl{font-size:1.35em}
 #print-area .r-row>span:first-child,.rcpt-prev .r-row>span:first-child{min-width:0;overflow-wrap:anywhere}
+.r-foot{font-size:1.1em;margin-top:8px}
