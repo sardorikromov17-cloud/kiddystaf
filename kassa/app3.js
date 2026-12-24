@@ -310,7 +310,7 @@ K.afterStart = () => {
       f.querySelectorAll("input[name=mode]").forEach((r) => { r.checked = r.value === (L.mode || "test"); });
       f.write.checked = !!L.write; f.stock.checked = !!L.stock;
       const fils = K.getFilials?.() || [];
-      $("#ib-fils").innerHTML = fils.map((x) => `<label class="ib-opt"><input type="checkbox" name="fil" value="${x.id}" ${(L.filials || []).includes(x.id) ? "checked" : ""}> ${esc(x.name)}</label>`).join("");
+      $("#ib-fils").innerHTML = fils.map((x) => `<label class="ib-opt"><input type="checkbox" name="fil" value="${x.id}" ${(L.filials || []).includes(x.id) ? "checked" : ""}><span>${esc(x.name)}</span></label>`).join("");
       formSet = true;
     }
     const ro = S.me?.role !== "rahbar"; f.querySelectorAll("input,button").forEach((x) => { x.disabled = ro; });
