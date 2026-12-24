@@ -138,7 +138,7 @@ let OK=false, S=null, Y=Array(12).fill(0), V={page:'home',id:null,note:'',setup:
 /* ---------- namuna rejimi: serversiz ishlaydi ---------- */
 
 async function rpc(fn,body){
- if(DEMO)return fn=='ish_x'?demoX(body):fn=='ish_y'?demoY(body):fn=='ish_z'?demoZ(body):demo(fn,body);
+ if(DEMO)return fn=='ish_x'?demoX(body):fn=='ish_y'?demoY(body):fn=='ish_z'?demoZ(body):fn=='ish_w'?demoW(body):demo(fn,body);
  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),12000);
  const r=await fetch(URL_+fn,{signal:ac.signal,method:'POST',headers:{apikey:ANON,'Content-Type':'application/json'},body:JSON.stringify(body)}).finally(()=>clearTimeout(tm));
  if(!r.ok)throw new Error(r.status);return r.json();
@@ -426,6 +426,60 @@ document.addEventListener('change',e=>{const el=e.target;
  if(el.id=='rd'&&el.value){X.rep.date=el.value.length==7?el.value+'-01':el.value;X.extra={};render(false);refresh()}
  if(el.id=='rb'){X.rep.br=+el.value;render(false)}
 });
+/* ---------- ishlab topilgan oylik, o'tgan kunni belgilash, oy qulfi, Telegram ---------- */
+X.asof=new Date().toLocaleDateString('en-CA');
+const dm=d=>d.slice(8)+'.'+d.slice(5,7);
+async function wapi(action,p={}){
+ const d=await rpc('ish_w',{p_token:token,p_action:action,p});
+ if(d.error){if(d.error=='auth'){setToken(null);S=null}else V.note=d.error;return null}
+ return d;
+}
+function earned(e,m){
+ if(!m)return null;
+ const ym=m.date.slice(0,7),[y,mo]=ym.split('-').map(Number),n=new Date(y,mo,0).getDate();
+ let work=0;for(let i=1;i<=n;i++)if(!isOff(e.id,ym+'-'+String(i).padStart(2,'0')))work++;
+ const came=m.rows.filter(a=>a.emp==e.id&&a.d>=ym+'-01'&&a.d<=m.date),k=came.length,h=came.reduce((s,a)=>s+mins(a.in,a.out),0);
+ const val=work?Math.min(e.pay,Math.round(e.pay*k/work)):0,got=m.pays.filter(p=>p.emp==e.id&&p.d<=m.date).reduce((s,p)=>s+p.sum,0);
+ return {k,h,work,val,got,left:val-got};
+}
+async function loadMonth(date){const d=await zapi('report',{from:date.slice(0,7)+'-01',to:date});return d?{...d,date}:null}
+function earnCard(e){
+ const x=earned(e,X.extra.m);
+ return `<div class="card"><div class="top"><h2>Ishlab topgani</h2><input id="wd" type="date" value="${X.asof}" max="${new Date().toLocaleDateString('en-CA')}" aria-label="Qaysi kungacha" style="width:auto"></div>`+(!x?'<small>Yuklanmoqda...</small></div>':`<small>Oylik: ${money(e.pay)} so'm · ${dm(X.extra.m.date)} holatiga</small><div style="margin:8px 0"><span class="big">${money(x.val)}</span> <small>so'm</small></div><div class="cols three"><div>${x.k} / ${x.work}<small>Kun</small></div><div>${hm(x.h)}<small>Soat</small></div><div>${money(x.got)}<small>Olgan</small></div></div><div class="res"><span>${x.left<0?'Ortiqcha olgan':'Olishi kerak'}</span><b class="${x.left<0?'bad':''}">${money(Math.abs(x.left))} so'm</b></div><small>Hisob: oylik ÷ ${x.work} ish kuni × kelgan kun.</small></div>`);
+}
+const pastForm=e=>`<div class="card form"><h2>O'tgan kunni belgilash</h2><small>Ilovaga yozilmagan yoki xato yozilgan kun uchun.</small>${inp('w_d','Sana',`type="date" value="${new Date().toLocaleDateString('en-CA')}" max="${new Date().toLocaleDateString('en-CA')}"`)}<div class="grid">${inp('w_i','Keldi','type="time"')}${inp('w_o','Ketdi','type="time"')}</div><button class="btn" data-a="watt" data-id="${e.id}">Saqlash</button></div>`;
+const wEmp=P.emp;P.emp=()=>{const e=emp(V.id);return wEmp().replace('<div class="card form"><h2>Ish vaqti</h2>',()=>earnCard(e)+pastForm(e)+'<div class="card form"><h2>Ish vaqti</h2>')};
+const wMine=P.mine;P.mine=()=>wMine()+earnCard(emp(S.me.id));
+const wPay=P.pay;P.pay=()=>{const m=X.extra.m;return wPay()+(m?`<div class="card scroll"><h2>Bugungacha ishlab topgani</h2><table><tr><th>Xodim</th><th>Oylik</th><th>Kun</th><th>Ishladi</th><th>Olgan</th><th>Qoldi</th></tr>${S.emps.map(e=>{const x=earned(e,m);return `<tr><td>${esc(e.name)}</td><td>${money(e.pay)}</td><td>${x.k}</td><td>${money(x.val)}</td><td>${money(x.got)}</td><td class="${x.left<0?'bad':''}">${money(x.left)}</td></tr>`}).join('')}</table></div>`:'')};
+const wRows=repRows;repRows=()=>{const h=wRows(),r=X.extra.rep,R=X.rep;if(!r||R.emp)return h;
+ const today=r.today,[y,mo]=R.date.split('-').map(Number),end=R.date.slice(0,7)+'-'+String(new Date(y,mo,0).getDate()).padStart(2,'0');
+ const m={...r,date:R.mode=='day'?R.date:(end<today?end:today)},list=S.emps.filter(e=>!R.br||e.branch==R.br);
+ return h+`<div class="card scroll"><h2>${dm(m.date)} gacha oylik hisobi</h2><table><tr><th>Xodim</th><th>Oylik</th><th>Kun</th><th>Ishladi</th></tr>${list.map(e=>{const x=earned(e,m);return `<tr><td>${esc(e.name)}</td><td>${money(e.pay)}</td><td>${x.k} / ${x.work}</td><td>${money(x.val)}</td></tr>`}).join('')}</table></div>`};
+const wMonths=P.months;P.months=()=>{const l=X.extra.locks||[],now=new Date().toLocaleDateString('en-CA').slice(0,7);return wMonths()+`<div class="card form"><h2>Oyni qulflash</h2><small>Qulflangan oyda to'lov va davomat yozib bo'lmaydi.</small>${l.includes(now)?'':`<button class="btn alt" data-a="wlock">${V.sure=='lock'?'Tasdiqlash uchun yana bosing':MON[new Date().getMonth()]+' oyini qulflash'}</button>`}${l.map(m=>`<div class="res"><span>🔒 ${m}</span><button class="pill" data-a="wunlock" data-m="${m}">Ochish</button></div>`).join('')}</div>`};
+P.tg=()=>{const t=X.extra.tg;return head('Telegram hisobot','more')+(!t?'<small>Yuklanmoqda...</small>':`<div class="card form"><small>1. Telegramda @BotFather → /newbot → tokenni nusxalang.<br>2. Botni hisobot guruhiga qo'shing.<br>3. Guruh ID sini yozing (odatda -100 bilan boshlanadi).</small>${inp('w_tk','Bot tokeni',`type="password" autocomplete="off" placeholder="${t.has?'Saqlangan (o\'zgartirmasangiz bo\'sh qoldiring)':''}"`)}${inp('w_ch','Guruh ID',`value="${esc(t.chat)}"`)}${inp('w_at','Har kuni soat nechada',`type="time" value="${t.at}"`)}<label>Avtomatik yuborish<select id="w_on">${opts([['1','Yoqilgan'],['0',"O'chirilgan"]],t.on?'1':'0')}</select></label><button class="btn" data-a="wtg">Saqlash</button><button class="btn alt" data-a="wtgsend">Hozir sinab yuborish</button>${t.status?`<small>Oxirgi yuborish: ${t.status==200?'✓ yetib bordi':'xato (kod '+t.status+')'}</small>`:''}</div>`)};
+const wMore=P.more;P.more=()=>boss()?wMore().replace(/(<h2 class="cat">Sozlamalar<\/h2><div class="grid three">)/,(s)=>s+tile(['tg','Telegram','bell'])):wMore();
+const wLoad=zload;zload=async(page,e)=>{await wLoad(page,e);
+ if(['emp','home','mine','pay'].includes(page)){await zsched();if(page=='emp')X.off=[...sch(V.id).off];e.m=await loadMonth(X.asof)}
+ if(page=='report'&&X.rep.mode=='day')e.rep=await zapi('report',{from:X.rep.date.slice(0,7)+'-01',to:X.rep.date});
+ if(page=='months')e.locks=((await wapi('locks'))||{}).locks;
+ if(page=='tg')e.tg=((await wapi('tgget'))||{}).tg;
+};
+async function wact(d){
+ const a=d.a;
+ if(a=='watt'){if(await wapi('setatt',{id:+d.id,day:val('w_d'),in:val('w_i'),out:val('w_o')})){await api('load');await xload();OK=true;return 'anim'}return}
+ if(a=='wlock'){if(V.sure!='lock'){V.sure='lock';return}V.sure=null;if(await wapi('lock')){await xload();OK=true}return}
+ if(a=='wunlock'){if(await wapi('unlock',{m:d.m})){await xload();OK=true}return}
+ if(a=='wtg'||a=='wtgsend'){const r=await wapi(a=='wtg'?'tgsave':'tgsend',{token:val('w_tk'),chat:val('w_ch'),at:val('w_at'),on:val('w_on')=='1'});if(r){if(a=='wtg'){OK=true}else V.note="Yuborildi. Guruhni tekshiring.";await new Promise(s=>setTimeout(s,a=='wtg'?0:2500));await xload();return 'clear'}return}
+}
+document.addEventListener('change',e=>{if(e.target.id=='wd'&&e.target.value){X.asof=e.target.value;X.extra.m=null;render(false);refresh()}});
+const WDEMO={locks:[],tg:{has:false,chat:'',at:'20:00',on:false,status:null}};
+function demoW(b){const a=b.p_action,p=b.p||{},now=new Date().toLocaleDateString('en-CA').slice(0,7);
+ if(a=='locks')return {locks:[...WDEMO.locks]};
+ if(a=='lock')WDEMO.locks=[now];
+ if(a=='unlock')WDEMO.locks=WDEMO.locks.filter(m=>m!=p.m);
+ if(a=='tgsave')Object.assign(WDEMO.tg,{chat:p.chat,at:p.at,on:p.on,has:WDEMO.tg.has||!!p.token});
+ if(a.startsWith('tg'))return {tg:{...WDEMO.tg}};
+ return {ok:true}}
 
 /* ---------- chizish va animatsiya ---------- */
 const still=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -440,7 +494,7 @@ function paint(anim){
  app.innerHTML=note+P[V.page]();
  app.classList.toggle('ring',S.reqs.some(r=>r.s=='yangi'));
  const items=S.me.boss?[['home','Bosh','home'],['emps','Xodimlar','team'],['pay','Oylik','wallet'],['chat','Chat','chat'],['more',"Bo'limlar",'grid']]:[['home','Bosh','home'],['tasks','Vazifa','task'],['chat','Chat','chat'],['more',"Bo'limlar",'grid']];
- nv.innerHTML=`<nav>${items.map(([k,l,i])=>`<button class="${V.page==k||(k=='more'&&['mod','rating','report','history','archive','profile','results','payhist','months','rules','hours'].includes(V.page))?'on':''}" aria-label="${l}" ${go(k)}>${ic(i)}${V.page==k?`<span>${l}</span>`:''}</button>`).join('')}</nav>`;
+ nv.innerHTML=`<nav>${items.map(([k,l,i])=>`<button class="${V.page==k||(k=='more'&&['mod','rating','report','history','archive','profile','results','payhist','months','rules','hours','tg'].includes(V.page))?'on':''}" aria-label="${l}" ${go(k)}>${ic(i)}${V.page==k?`<span>${l}</span>`:''}</button>`).join('')}</nav>`;
  const fill=()=>document.querySelectorAll('.liq').forEach(e=>e.style.width=e.dataset.w+'%');
  if(anim){counters();requestAnimationFrame(()=>requestAnimationFrame(fill))}else{document.querySelectorAll('.liq,.bars i').forEach(e=>{e.style.transition='none';e.style.animation='none'});fill()}
 }
@@ -515,13 +569,14 @@ document.addEventListener('input',e=>{const el=e.target;if(!SUMS.includes(el.id)
 const val=id=>document.getElementById(id)?.value.trim()||'';
 const num=id=>Number(val(id).replace(/\D/g,''));
 const where=()=>new Promise(res=>{if(!navigator.geolocation)return res({});navigator.geolocation.getCurrentPosition(p=>res({lat:p.coords.latitude,lng:p.coords.longitude}),()=>res({}),{enableHighAccuracy:true,timeout:10000})});
-async function enter(){V.page='home';if(await api('load')){await loadFaces();if(!boss())X.mybr=null;render(true)}}
+async function enter(){V.page='home';if(await api('load')){await loadFaces();if(!boss())X.mybr=null;render(true);refresh()}}
 async function act(d,b){
  const a=d.a;
  if(a=='go'){V.page=d.p;if(d.id)V.id=isNaN(d.id)?d.id:+d.id;X.ph='';V.sure=null;V.tip=false;X.items=[];X.extra={};X.sure=null;X.loading=true;render(true);scrollTo(0,0);splash(...center(b));refresh();return 'done'}
  if(a[0]=='x')return xact(d);
  if(a[0]=='y')return yact(d);
  if(a[0]=='z')return zact(d,b);
+ if(a[0]=='w')return wact(d);
  if(a=='theme'){theme(d.t);return 'done'}
  if(a=='bar'){V.bar=+d.i;V.tip=true;render(false);const t=document.querySelector('.tip [data-n]');if(t)counters();return 'done'}
  if(a=='to'){V.to=+d.id;return}
@@ -530,7 +585,7 @@ async function act(d,b){
  if(a=='login'||a=='setup'){const r=a=='login'?await rpc('ish_login',{p_phone:val('ph'),p_pass:val('pw')}):await rpc('ish_setup',{p_code:val('code'),p_name:val('n'),p_phone:val('ph'),p_pass:val('pw')});if(r.error){V.note=r.error;return}setToken(r.token);await enter();return 'done'}
  if(a=='retry'){await enter();return 'done'}
  if(a=='logout'){if(V.out!==true){V.out=true;V.note='Chiqish uchun yana bir marta bosing.';return}V.out=false;try{await api('logout')}finally{setToken(null);S=null;X.cache={}}return 'anim'}
- if(a=='mark'){await api('mark',S.me.boss?{id:+d.id}:await where());return}
+ if(a=='mark'){await api('mark',S.me.boss?{id:+d.id}:await where());await xload();return}
  if(a=='branchloc'){const g=await where();if(!g.lat){V.note='Joylashuv olinmadi. Ruxsat bering.';return}if(await api('branchloc',{id:+d.id,...g}))V.note='Joylashuv saqlandi.';return}
  if(a=='quick'){if(!V.to||!num('s0')){V.note='Xodimni tanlang va summani yozing.';return}if(await api('pay',{id:V.to,type:'Avans',sum:num('s0')})){V.note='Avans yozildi.';V.to=null;return 'anim'}return}
  if(a=='addemp'){if(await api('addemp',{name:val('n'),phone:val('ph'),pass:val('pw'),role:val('r'),branch:+val('b'),pay:num('p')})){await zapi('setsched',{phone:val('ph'),shift:+val('sh'),off:X.off});await zsched();X.off=[];V.page='emps';return 'anim'}return}
