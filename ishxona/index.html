@@ -192,10 +192,10 @@ emps:()=>head('Xodimlar')+(S.emps.length?'':'<small>Hali xodim yo\'q.</small>')+
 add:()=>head('Yangi xodim','emps')+inp('n','Ismi')+inp('ph','Telefon raqami','type="tel"')+inp('pw','Boshlang\'ich parol (kamida 6 belgi)','autocomplete="off"')+`<label>Lavozimi<select id="r">${opts(ROLES.map(x=>[x,x]))}</select></label><label>Filial<select id="b">${opts(S.branches.map(b=>[b.id,b.name]))}</select></label>`+inp('p',"Fiksa oylik (so'm)",'inputmode="numeric"')+addForm()+`<button class="btn" data-a="addemp">Saqlash</button>`,
 emp:()=>{const e=emp(V.id),h=S.pays.filter(p=>p.emp==e.id);return head('Profil','emps')+`<div class="card glow" style="text-align:center"><span class="round" style="width:72px;height:72px;margin:0 auto 8px;background:${COL[e.id%6]};color:#fff;font-size:22px">${ini(e.name)}</span><h1>${esc(e.name)}</h1><small>${esc(e.role)} · ${esc(br(e.branch))} · +998 ${esc(e.phone)}</small></div>`+limit('Shu oy berildi',tag(status(e.id)),paid(e.id),money(e.pay),e.pay?paid(e.id)/e.pay:0)+h.map(p=>`<div class="card row"><div><b>${money(p.sum)} so'm</b><small>${p.type} · ${p.d}</small></div></div>`).join('')+`<button class="btn" ${go('pay',e.id)}>Oylik yozish</button>`+inp('pw','Yangi parol','autocomplete="off"')+`<button class="btn alt" data-a="setpass" data-id="${e.id}">Parolni almashtirish</button><button class="btn alt" data-a="deact" data-id="${e.id}">${V.sure==e.id?'Tasdiqlash uchun yana bosing':'Ishdan chiqarish'}</button>`},
 pay:()=>head('Oylik yozish')+quick()+`<label>Xodim<select id="e">${opts(S.emps.map(e=>[e.id,e.name]),V.id)}</select></label><label>Turi<select id="t">${opts([['Oylik','Oylik'],['Avans','Avans']])}</select></label>`+inp('s',"Summa (so'm)",'inputmode="numeric"')+`<button class="btn" data-a="pay">Saqlash</button>`+S.emps.map(e=>`<button class="card row" ${go('emp',e.id)}><div><b>${esc(e.name)}</b><small>berildi ${money(paid(e.id))}</small></div>${tag('qoldi '+money(e.pay-paid(e.id)))}</button>`).join('')+chart()+total(),
-att:()=>head('Davomat')+S.emps.map(e=>{const a=at(e.id);return `<div class="card row"><div><b>${esc(e.name)}</b><small>Keldi ${a?a.in:'—'} · Ketdi ${a&&a.out||'—'}</small></div>${a&&a.out?tag('Ketdi'):`<button class="pill" data-a="mark" data-id="${e.id}">${a?'Ketdi':'Keldi'}</button>`}</div>`}).join(''),
+att:()=>head('Davomat')+S.emps.filter(e=>boss()||e.id!=S.me.id).map(e=>{const a=at(e.id);return `<div class="card row"><div><b>${esc(e.name)}</b><small>Keldi ${a?a.in:'—'} · Ketdi ${a&&a.out||'—'}</small></div>${a&&a.out?tag('Ketdi'):`<button class="pill" data-a="mark" data-id="${e.id}">${a?'Ketdi':'Keldi'}</button>`}</div>`}).join(''),
 loc:()=>head('Filial joylashuvi')+'<small>Filial ichida turib bosing. Shundan keyin xodim faqat 200 metr ichida "Keldim" bosa oladi.</small>'+S.branches.map(b=>`<div class="card row"><div><b>${esc(b.name)}</b><small>${b.loc?'Belgilangan':'Belgilanmagan'}</small></div><button class="pill" data-a="branchloc" data-id="${b.id}">Shu joy</button></div>`).join(''),
-tasks:()=>head('Topshiriqlar')+(S.tasks.map(t=>`<div class="card row"><div><b>${esc(t.t)}</b><small>${esc(emp(t.emp).name)}</small></div>${t.done?tag('Bajarildi'):`<button class="pill" data-a="done" data-id="${t.id}">Bajarildi</button>`}</div>`).join('')||"<small>Vazifa yo'q.</small>")+(S.me.boss?inp('tt','Yangi topshiriq')+`<label>Kimga<select id="te">${opts(S.emps.map(e=>[e.id,e.name]))}</select></label><button class="btn" data-a="addtask">Berish</button>`:''),
-reqs:()=>head("So'rovlar")+(S.reqs.map(r=>`<div class="card"><b>${esc(r.t)}</b><br><small>${esc(r.name)}</small><div style="margin-top:8px">${r.s=='yangi'&&S.me.boss?`<div class="grid"><button class="btn" data-a="req" data-id="${r.id}" data-s="tasdiqlandi">Tasdiqlash</button><button class="btn alt" data-a="req" data-id="${r.id}" data-s="rad etildi">Rad etish</button></div>`:tag(r.s)}</div></div>`).join('')||"<small>So'rov yo'q.</small>")+(S.me.boss?'':inp('rq',"Yangi so'rov",'placeholder="Ta\'til, avans, smena..."')+`<button class="btn" data-a="addreq">Yuborish</button>`),
+tasks:()=>head('Topshiriqlar')+(S.tasks.map(t=>`<div class="card row"><div><b>${esc(t.t)}</b><small>${esc(emp(t.emp).name)}</small></div>${t.done?tag('Bajarildi'):`<button class="pill" data-a="done" data-id="${t.id}">Bajarildi</button>`}</div>`).join('')||"<small>Vazifa yo'q.</small>")+(lvl()?inp('tt','Yangi topshiriq')+`<label>Kimga<select id="te">${opts(S.emps.filter(e=>boss()||e.id!=S.me.id).map(e=>[e.id,e.name]))}</select></label><button class="btn" data-a="addtask">Berish</button>`:''),
+reqs:()=>head("So'rovlar")+(S.reqs.map(r=>`<div class="card"><b>${esc(r.t)}</b><br><small>${esc(r.name)}</small><div style="margin-top:8px">${r.s=='yangi'&&lvl()&&!r.mine?`<div class="grid"><button class="btn" data-a="req" data-id="${r.id}" data-s="tasdiqlandi">Tasdiqlash</button><button class="btn alt" data-a="req" data-id="${r.id}" data-s="rad etildi">Rad etish</button></div>`:tag(r.s)}</div></div>`).join('')||"<small>So'rov yo'q.</small>")+(S.me.boss?'':inp('rq',"Yangi so'rov",'placeholder="Ta\'til, avans, smena..."')+`<button class="btn" data-a="addreq">Yuborish</button>`),
 chat:()=>head('Jamoa chati')+S.msgs.map(m=>`<div class="msg${m.mine?' me':''}"><b style="font-size:11px">${esc(m.w)}</b><br>${esc(m.t)}</div>`).join('')+`<div class="send"><input id="m" aria-label="Xabar" placeholder="Xabar yozing..."><button class="orb" data-a="send" aria-label="Yuborish">${ic('send')}</button></div>`
 };
 /* ---------- qo'shimcha bo'limlar ---------- */
@@ -248,10 +248,10 @@ Object.assign(P,{
  more:()=>{
   const M=k=>['mod',MODS[k].t,MODS[k].i,k], ok=k=>boss()||!MODS[k].own;
   const G=[
-   ['Hisobot',boss()?[['report','Davomat hisoboti','chart'],['rating','Reyting','star'],['results','Test natijalari','cap'],['months','Oy yakuni','lock']]:[['report','Kunlik hisobim','chart'],['rating','Reytingim','star'],['results','Natijalarim','cap']]],
+   ['Hisobot',boss()?[['report','Davomat hisoboti','chart'],['rating','Reyting','star'],['results','Test natijalari','cap'],['months','Oy yakuni','lock']]:[['report',lvl()?'Davomat hisoboti':'Kunlik hisobim','chart'],['rating','Reytingim','star'],['results','Natijalarim','cap']]],
    ['Moliya',[M('pul'),...(ok('reja')?[M('reja')]:[]),M('kassa'),...(boss()?[['payhist',"To'lovlar tarixi",'hist']]:[])]],
    ['Ruxsat va so\'rovlar',[['reqs',boss()?"So'rovlar":"So'rovlarim",'bell'],M('almashish'),M('muammo'),M('quti')]],
-   ['Ish tartibi',[...(boss()?[['att','Davomat','cal'],['tasks','Topshiriqlar','task']]:[]),M('smena'),M('chek'),...(ok('takror')?[M('takror')]:[])]],
+   ['Ish tartibi',[...(lvl()?[['att','Davomat','cal'],['tasks','Topshiriqlar','task']]:[]),M('smena'),M('chek'),...(ok('takror')?[M('takror')]:[])]],
    ['Ta\'lim va e\'lonlar',[M('elon'),M('dars'),M('hujjat')]],
    ['Sozlamalar',[...(boss()?[['hours','Ish vaqti','hist']]:[]),['rules','Ichki qoidalar','rule'],M('jihoz'),...(boss()?[['loc','Joylashuv','pin'],['archive','Arxiv','archive']]:[]),['profile','Profil','user']]]
   ];
@@ -260,7 +260,7 @@ Object.assign(P,{
   if(V.id=='chek')return head(c.t,'more')+['Ochishda','Yopishda'].map(w=>`<h2>${w}</h2>`+(list.filter(x=>x.data.when==w).reverse().map(x=>{const by=(X.extra.marks||{})[x.id];return `<div class="card row"><div><b>${esc(x.title)}</b><small>${by?'✓ '+esc(by):'Bajarilmagan'}</small></div>${by?tag('Tayyor'):`<button class="pill" data-a="xmark" data-id="${x.id}">Bajardim</button>`}${boss()?`<button class="pill" data-a="xdel" data-id="${x.id}" aria-label="O'chirish">${X.sure==x.id?'?':'✕'}</button>`:''}</div>`}).join('')||"<small>Hali qo'shilmagan.</small>")).join('')+(boss()||X.mgr?c.form()+'<button class="btn" data-a="xadd">Qo\'shish</button>':'');
   const can=boss()||c.any||(X.mgr&&['elon','smena','jihoz'].includes(V.id));
   return head(c.t,'more')+sum()+(can?`<div class="card form">${c.form()}<button class="btn" data-a="xadd">Saqlash</button></div>`:'')+(X.loading?'<small>Yuklanmoqda...</small>':list.map(x=>item(V.id,x)).join('')||(V.id=='quti'&&!boss()?'<small>Xabaringiz faqat rahbarga, ismsiz boradi.</small>':"<small>Hozircha bo'sh.</small>"))},
- rating:()=>{const all=[...(X.extra.stats||[])].sort((a,b)=>score(b)-score(a)),list=boss()?all:all.filter(s=>s.id==S.me.id);
+ rating:()=>{const all=[...(X.extra.stats||[])].sort((a,b)=>score(b)-score(a)),list=lvl()?all:all.filter(s=>s.id==S.me.id);
   return head('Reyting','more')+(boss()&&all[0]?`<div class="card glow" style="text-align:center"><span class="orb" style="margin:0 auto 6px">${ic('star')}</span><small>Oy xodimi</small><h1>${esc(all[0].name)}</h1><div class="big">${cnt(score(all[0]))} <small>ball</small></div></div>`:'')+list.map((s,i)=>`<div class="card"><div class="top"><b>${boss()?i+1+'. ':''}${esc(s.name)}</b>${tag(score(s)+' ball')}</div><div class="lim" style="height:14px;margin:9px 0"><div class="liq" style="width:0" data-w="${Math.max(0,Math.min(100,score(s)))}"></div><div class="hatch"></div></div><small>Kelgan: ${s.days} kun · Kechikkan: ${s.late} · Vazifa: ${s.done}/${s.all} · Test: ${s.test==null?'—':s.test+'%'}</small></div>`).join('')+(boss()?'<h2>Filiallar taqqoslash</h2>'+S.branches.map(b=>{const g=all.filter(s=>s.branch==b.id),v=g.length?Math.round(g.reduce((a,s)=>a+score(s),0)/g.length):0;return `<div class="card"><div class="top"><b>${esc(b.name)}</b><small>${g.length} xodim · ${v} ball</small></div><div class="lim" style="height:14px"><div class="liq" style="width:0;${v>0?'':'display:none'}" data-w="${Math.min(100,v)}"></div><div class="hatch"></div></div></div>`}).join(''):'')+"<small>Ball: davomat 50 + vazifa 30 + test 20, har kechikish −2.</small>"},
  history:()=>{const h=X.extra.hist||{att:[],pays:[]};return head('Kunlik hisobim','more')+`<div class="card glow"><h2>Shu oy</h2><div class="big">${h.att.length} <small>kun ishlangan</small></div></div>`+h.pays.map(p=>`<div class="card row"><div><b>${money(p.sum)} so'm</b><small>${p.type} · ${p.d}</small></div></div>`).join('')+h.att.map(a=>`<div class="card row"><div><b>${a.d}</b><small>Keldi ${(a.in||'—').slice(0,5)} · Ketdi ${(a.out||'—').slice(0,5)}</small></div></div>`).join('')},
  archive:()=>head('Arxiv','more')+((X.extra.arch||[]).map(e=>`<div class="card row"><div><b>${esc(e.name)}</b><small>${esc(e.role)}</small></div><button class="pill" data-a="xrestore" data-id="${e.id}">Qaytarish</button></div>`).join('')||"<small>Ishdan chiqqan xodim yo'q.</small>"),
@@ -400,10 +400,10 @@ function repRows(){
  const first=r.rows[0]?.d||'9999';
  const sum=e=>{let k=0,late=0,abs=0,off=0,m=0,noout=0;days.forEach(d=>{const a=by[e.id+'|'+d];if(a){k++;m+=mins(a.in,a.out);if(a.in>shiftOf(e).s)late++;if(!a.out&&d<r.today)noout++}else if(isOff(e.id,d))off++;else if(d>=first&&d<r.today)abs++});const g=r.pays.filter(p=>p.emp==e.id).reduce((s,p)=>s+p.sum,0);return {k,late,abs,off,m,noout,g}};
  if(R.emp){const e=emp(R.emp),s=sum(e);return `<button class="btn alt noprint" data-a="zemp" data-id="0">← Hamma xodimlar</button><div class="card glow"><h2>${esc(e.name)}</h2><small>${esc(br(e.branch))} · ${shiftOf(e).s}–${shiftOf(e).e} · dam: ${sch(e.id).off.map(i=>WD[i]).join(', ')||'belgilanmagan'}</small><div class="cols three"><div>${s.k}<small>Kelgan kun</small></div><div>${hm(s.m)}<small>Ishlagan soat</small></div><div>${s.late}<small>Kechikish</small></div></div></div>`+table(['Sana','Keldi','Ketdi','Soat','Holat'],days.filter(d=>d<=r.today).reverse().map(d=>{const a=by[e.id+'|'+d],m=a?mins(a.in,a.out):0,st=state(e,d,a);return `<tr><td>${d.slice(8)}.${d.slice(5,7)} ${WD[new Date(d+'T12:00').getDay()]}</td><td>${a?.in||'—'}</td><td>${a?.out||'—'}</td><td>${m?hm(m):'—'}</td><td class="${st=='Kechikdi'?'bad':''}">${d<first&&!a?'—':st}</td></tr>`}))}
- return table(['Xodim','Kun','Soat','Kech','Yo\'q','Dam','Berildi','Qoldi'],list.map(e=>{const s=sum(e);return `<tr><td>${who(e)}</td><td>${s.k}</td><td>${hm(s.m)}${s.noout?`<br><small class="bad">${s.noout} ketish yo'q</small>`:''}</td><td>${s.late}</td><td>${s.abs}</td><td>${s.off}</td><td>${money(s.g)}</td><td>${money(e.pay-s.g)}</td></tr>`}))+'<small>Ismni bossangiz, kunma-kun ko\'rinadi. "Dam" oy oxirigacha hisoblanadi.</small>';
+ return table(['Xodim','Kun','Soat','Kech','Yo\'q','Dam','Berildi','Qoldi'],list.map(e=>{const s=sum(e);return `<tr><td>${who(e)}</td><td>${s.k}</td><td>${hm(s.m)}${s.noout?`<br><small class="bad">${s.noout} ketish yo'q</small>`:''}</td><td>${s.late}</td><td>${s.abs}</td><td>${s.off}</td><td>${boss()||e.id==S.me.id?money(s.g):'—'}</td><td>${boss()||e.id==S.me.id?money(e.pay-s.g):'—'}</td></tr>`}))+'<small>Ismni bossangiz, kunma-kun ko\'rinadi. "Dam" oy oxirigacha hisoblanadi.</small>';
 }
 Object.assign(P,{
- report:()=>{const R=X.rep;return head(boss()?'Davomat hisoboti':'Kunlik hisobim','more')+`<div class="tabs noprint">${[['day','Kunlik'],['month','Oylik']].map(([k,n])=>`<button class="pill${R.mode==k?' on':''}" data-a="zmode" data-m="${k}">${n}</button>`).join('')}${boss()?`<select class="pill" id="rb" aria-label="Filial">${opts([[0,'Hamma filial'],...S.branches.map(b=>[b.id,b.name])],R.br)}</select>`:''}</div><input id="rd" class="noprint" type="${R.mode=='day'?'date':'month'}" value="${R.mode=='day'?R.date:R.date.slice(0,7)}" aria-label="Sana"><h2 class="printonly">${R.mode=='day'?R.date:R.date.slice(0,7)}</h2>${repRows()}<button class="btn noprint" data-a="xprint">PDF qilib saqlash / chop etish</button>`},
+ report:()=>{const R=X.rep;return head(lvl()?'Davomat hisoboti':'Kunlik hisobim','more')+`<div class="tabs noprint">${[['day','Kunlik'],['month','Oylik']].map(([k,n])=>`<button class="pill${R.mode==k?' on':''}" data-a="zmode" data-m="${k}">${n}</button>`).join('')}${boss()?`<select class="pill" id="rb" aria-label="Filial">${opts([[0,'Hamma filial'],...S.branches.map(b=>[b.id,b.name])],R.br)}</select>`:''}</div><input id="rd" class="noprint" type="${R.mode=='day'?'date':'month'}" value="${R.mode=='day'?R.date:R.date.slice(0,7)}" aria-label="Sana"><h2 class="printonly">${R.mode=='day'?R.date:R.date.slice(0,7)}</h2>${repRows()}<button class="btn noprint" data-a="xprint">PDF qilib saqlash / chop etish</button>`},
  hours:()=>head('Ish vaqti va smenalar','more')+'<small>2-smena yo\'q bo\'lsa, uning vaqtini bo\'sh qoldiring.</small>'+S.branches.map(b=>{const s=shifts(b.id);return `<div class="card form"><h2>${esc(b.name)}</h2>${[0,1].map(i=>`<div class="grid">${inp(`h${b.id}_${i}s`,`${i+1}-smena boshi`,`type="time" value="${s[i]?.s||''}"`)}${inp(`h${b.id}_${i}e`,'tugashi',`type="time" value="${s[i]?.e||''}"`)}</div>`).join('')}<button class="btn" data-a="zhours" data-id="${b.id}">Saqlash</button></div>`}).join('')
 });
 async function zload(page,e){
@@ -453,7 +453,7 @@ const wMine=P.mine;P.mine=()=>wMine()+earnCard(emp(S.me.id));
 const wPay=P.pay;P.pay=()=>{const m=X.extra.m;return wPay()+(m?`<div class="card scroll"><h2>Bugungacha ishlab topgani</h2><table><tr><th>Xodim</th><th>Oylik</th><th>Kun</th><th>Ishladi</th><th>Olgan</th><th>Qoldi</th></tr>${S.emps.map(e=>{const x=earned(e,m);return `<tr><td>${esc(e.name)}</td><td>${money(e.pay)}</td><td>${x.k}</td><td>${money(x.val)}</td><td>${money(x.got)}</td><td class="${x.left<0?'bad':''}">${money(x.left)}</td></tr>`}).join('')}</table></div>`:'')};
 const wRows=repRows;repRows=()=>{const h=wRows(),r=X.extra.rep,R=X.rep;if(!r||R.emp)return h;
  const today=r.today,[y,mo]=R.date.split('-').map(Number),end=R.date.slice(0,7)+'-'+String(new Date(y,mo,0).getDate()).padStart(2,'0');
- const m={...r,date:R.mode=='day'?R.date:(end<today?end:today)},list=S.emps.filter(e=>!R.br||e.branch==R.br);
+ const m={...r,date:R.mode=='day'?R.date:(end<today?end:today)},list=S.emps.filter(e=>(!R.br||e.branch==R.br)&&(boss()||e.id==S.me.id));if(!list.length)return h;
  return h+`<div class="card scroll"><h2>${dm(m.date)} gacha oylik hisobi</h2><table><tr><th>Xodim</th><th>Oylik</th><th>Kun</th><th>Ishladi</th></tr>${list.map(e=>{const x=earned(e,m);return `<tr><td>${esc(e.name)}</td><td>${money(e.pay)}</td><td>${x.k} / ${x.work}</td><td>${money(x.val)}</td></tr>`}).join('')}</table></div>`};
 const wMonths=P.months;P.months=()=>{const l=X.extra.locks||[],now=new Date().toLocaleDateString('en-CA').slice(0,7);return wMonths()+`<div class="card form"><h2>Oyni qulflash</h2><small>Qulflangan oyda to'lov va davomat yozib bo'lmaydi.</small>${l.includes(now)?'':`<button class="btn alt" data-a="wlock">${V.sure=='lock'?'Tasdiqlash uchun yana bosing':MON[new Date().getMonth()]+' oyini qulflash'}</button>`}${l.map(m=>`<div class="res"><span>🔒 ${m}</span><button class="pill" data-a="wunlock" data-m="${m}">Ochish</button></div>`).join('')}</div>`};
 P.tg=()=>{const t=X.extra.tg;return head('Telegram hisobot','more')+(!t?'<small>Yuklanmoqda...</small>':`<div class="card form"><small>1. Telegramda @BotFather → /newbot → tokenni nusxalang.<br>2. Botni hisobot guruhiga qo'shing.<br>3. Guruh ID sini yozing (odatda -100 bilan boshlanadi).</small>${inp('w_tk','Bot tokeni',`type="password" autocomplete="off" placeholder="${t.has?'Saqlangan (o\'zgartirmasangiz bo\'sh qoldiring)':''}"`)}${inp('w_ch','Guruh ID',`value="${esc(t.chat)}"`)}${inp('w_at','Har kuni soat nechada',`type="time" value="${t.at}"`)}<label>Avtomatik yuborish<select id="w_on">${opts([['1','Yoqilgan'],['0',"O'chirilgan"]],t.on?'1':'0')}</select></label><button class="btn" data-a="wtg">Saqlash</button><button class="btn alt" data-a="wtgsend">Hozir sinab yuborish</button>${t.status?`<small>Oxirgi yuborish: ${t.status==200?'✓ yetib bordi':'xato (kod '+t.status+')'}</small>`:''}</div>`)};
@@ -480,6 +480,44 @@ function demoW(b){const a=b.p_action,p=b.p||{},now=new Date().toLocaleDateString
  if(a=='tgsave')Object.assign(WDEMO.tg,{chat:p.chat,at:p.at,on:p.on,has:WDEMO.tg.has||!!p.token});
  if(a.startsWith('tg'))return {tg:{...WDEMO.tg}};
  return {ok:true}}
+/* ---------- lavozim ruxsatlari, internetsiz ko'rish, bildirishnoma ---------- */
+const lvl=()=>S.me.boss?3:(S.me.lvl||0);
+function permList(role,mgr){
+ if(role=='Ish boshqaruvchi')return ['Hamma filial davomati va hisoboti','Keldi/ketdi belgilash','Topshiriq berish',"So'rov va smena almashishni tasdiqlash","E'lon, smena jadvali, chek-list, jihozlar",'Test natijalari va reyting'];
+ if(role=='Menejer'||mgr)return ["O'z filiali davomati va hisoboti",'Filial xodimlariga keldi/ketdi belgilash','Filial xodimlariga topshiriq berish',"Filial so'rovlarini tasdiqlash","E'lon, smena jadvali, chek-list, jihozlar",'Test natijalari va reyting'];
+ const own={Kassir:['Kassa hisobotini kiritish'],Haydovchi:["Yo'l xarajatini kiritish"],Agent:['Xarajatni kiritish'],Sotuvchi:['Muammo va takliflar yozish'],Farrosh:['Muammo yozish'],'Ombor yordamchisi':['Muammo va takliflar yozish']};
+ return ["O'z davomati, oyligi va vazifalari","So'rov yuborish, chat, darslar",...(own[role]||[])];
+}
+const permCard=(role,mgr)=>`<div class="card"><h2>Ruxsatlari</h2><small>Lavozimiga qarab: ${esc(role)}. Oylik va to'lov yozish faqat rahbarda.</small>${permList(role,mgr).map(p=>`<div class="res"><span>✓ ${p}</span></div>`).join('')}</div>`;
+/* bildirishnoma */
+const PUSH_OK=!DEMO&&'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+let PKEY=null,PSUB=null;
+const u8=s=>Uint8Array.from(atob((s+'='.repeat((4-s.length%4)%4)).replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+async function pushInfo(){if(!PUSH_OK)return;PKEY=((await wapi('pushkey'))||{}).key;const r=await navigator.serviceWorker.getRegistration();PSUB=r?await r.pushManager.getSubscription():null}
+function pushCard(){
+ if(!PUSH_OK)return `<div class="card"><h2>Bildirishnoma</h2><small>${DEMO?'Haqiqiy ilovada yoqiladi.':"iPhone'da: Safari → Ulashish → “Bosh ekranga qo'shish”, keyin ilovani o'sha belgidan ochib yoqing."}</small></div>`;
+ return `<div class="card form"><h2>Bildirishnoma</h2><small>Yangi topshiriq, so'rov, to'lov, e'lon va chat xabari telefoningizga keladi.</small><button class="btn${PSUB?' alt':''}" data-a="${PSUB?'ppushoff':'ppushon'}">${PSUB?"Yoqilgan ✓ (o'chirish)":'Bildirishnomani yoqish'}</button></div>`;
+}
+async function pushOff(){try{const r=await navigator.serviceWorker?.getRegistration(),s=await r?.pushManager?.getSubscription();if(s){await wapi('pushunsub',{endpoint:s.endpoint});await s.unsubscribe()}}catch(_){}PSUB=null}
+async function pact(d){
+ if(d.a=='ppushon'){
+  if(await Notification.requestPermission()!='granted'){V.note='Telefon sozlamalarida bildirishnomaga ruxsat bering.';return}
+  if(!PKEY){V.note="Bir ozdan keyin qayta bosing.";await pushInfo();return}
+  const r=await navigator.serviceWorker.ready,s=await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(PKEY)});
+  if(await wapi('pushsub',{sub:s.toJSON()})){PSUB=s;OK=true}return}
+ if(d.a=='ppushoff'){await pushOff();return}
+}
+/* internetsiz: oxirgi ma'lumot shu telefonda saqlanadi */
+function cacheSave(){if(DEMO||!S)return;store('ish-cache',JSON.stringify({at:new Date().toLocaleString('ru-RU').slice(0,17),S,Y,sched:X.sched}))}
+const cacheClear=()=>{try{localStorage.removeItem('ish-cache')}catch(_){}};
+function cacheLoad(){try{const c=JSON.parse(localStorage.getItem('ish-cache'));if(!c)return false;S=c.S;Y=c.Y;Object.assign(X.sched,c.sched);OFF=c.at;return true}catch(_){return false}}
+let OFF='';
+addEventListener('online',()=>{if(OFF&&token)refresh()});
+addEventListener('offline',()=>{if(S){OFF=OFF||'hozirgi';render(false)}});
+/* sahifalar */
+const pProfile=P.profile;P.profile=()=>pProfile()+pushCard()+(S.me.boss?'':permCard(S.me.role,false));
+const pEmp=P.emp;P.emp=()=>{const e=emp(V.id);return pEmp()+permCard(e.role,X.extra.info?.mgr=='true')};
+const pLoad=zload;zload=async(page,e)=>{await pLoad(page,e);if(page=='profile')await pushInfo()};
 
 /* ---------- chizish va animatsiya ---------- */
 const still=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -487,7 +525,7 @@ function counters(){document.querySelectorAll('[data-n]').forEach(el=>{const n=+
 function render(anim){shut();paint(anim);dress()}
 function paint(anim){
  const app=document.getElementById('app'),nv=document.getElementById('nv');
- const note=V.note?`<div class="card" role="status">${esc(V.note)}</div>`:'';
+ const note=(OFF&&S?`<div class="card" role="status">📴 Internet yo'q. Oxirgi saqlangan ma'lumot (${esc(OFF)}). Yozish uchun internet kerak.</div>`:'')+(V.note?`<div class="card" role="status">${esc(V.note)}</div>`:'');
  app.classList.toggle('enter',!!anim);
  app.classList.toggle('chatpage',!!S&&V.page=='chat');
  if(!S){app.innerHTML=note+(token?'<small>Yuklanmoqda...</small><button class="btn alt" data-a="retry">Qayta urinish</button>':P.login());nv.innerHTML='';return}
@@ -557,7 +595,7 @@ let NAV=0;
 async function refresh(){
  const n=++NAV;
  try{await api('load');if(n!=NAV||!S){if(!S)render();return}await xload()}catch(e){V.note="Internet bilan bog'lanib bo'lmadi."}
- if(n!=NAV)return;X.loading=false;setTimeout(chatDown,30);const k=keep(),changed=V.note;render(false);restore(k);if(changed)scrollTo({top:0,behavior:'smooth'});
+ if(n!=NAV)return;X.loading=false;if(!V.note.startsWith('Internet')){OFF='';cacheSave()}else if(S)OFF=OFF||'hozirgi';setTimeout(chatDown,30);const k=keep(),changed=V.note;render(false);restore(k);if(changed)scrollTo({top:0,behavior:'smooth'});
 }
 /* summa maydonlari: yozilayotganda 10 000 000 ko'rinishida ajratiladi */
 const SUMS=['s','s0','p','f_num'];
@@ -569,7 +607,7 @@ document.addEventListener('input',e=>{const el=e.target;if(!SUMS.includes(el.id)
 const val=id=>document.getElementById(id)?.value.trim()||'';
 const num=id=>Number(val(id).replace(/\D/g,''));
 const where=()=>new Promise(res=>{if(!navigator.geolocation)return res({});navigator.geolocation.getCurrentPosition(p=>res({lat:p.coords.latitude,lng:p.coords.longitude}),()=>res({}),{enableHighAccuracy:true,timeout:10000})});
-async function enter(){V.page='home';if(await api('load')){await loadFaces();if(!boss())X.mybr=null;render(true);refresh()}}
+async function enter(){V.page='home';let ok;try{ok=await api('load')}catch(err){if(cacheLoad()){render(true);return}throw err}if(ok){OFF='';await loadFaces();if(!boss())X.mybr=null;render(true);refresh()}}
 async function act(d,b){
  const a=d.a;
  if(a=='go'){V.page=d.p;if(d.id)V.id=isNaN(d.id)?d.id:+d.id;X.ph='';V.sure=null;V.tip=false;X.items=[];X.extra={};X.sure=null;X.loading=true;render(true);scrollTo(0,0);splash(...center(b));refresh();return 'done'}
@@ -577,6 +615,7 @@ async function act(d,b){
  if(a[0]=='y')return yact(d);
  if(a[0]=='z')return zact(d,b);
  if(a[0]=='w')return wact(d);
+ if(a[0]=='p')return pact(d);
  if(a=='theme'){theme(d.t);return 'done'}
  if(a=='bar'){V.bar=+d.i;V.tip=true;render(false);const t=document.querySelector('.tip [data-n]');if(t)counters();return 'done'}
  if(a=='to'){V.to=+d.id;return}
@@ -584,8 +623,8 @@ async function act(d,b){
  if(a=='demo'){token=d.r;await enter();return 'done'}
  if(a=='login'||a=='setup'){const r=a=='login'?await rpc('ish_login',{p_phone:val('ph'),p_pass:val('pw')}):await rpc('ish_setup',{p_code:val('code'),p_name:val('n'),p_phone:val('ph'),p_pass:val('pw')});if(r.error){V.note=r.error;return}setToken(r.token);await enter();return 'done'}
  if(a=='retry'){await enter();return 'done'}
- if(a=='logout'){if(V.out!==true){V.out=true;V.note='Chiqish uchun yana bir marta bosing.';return}V.out=false;try{await api('logout')}finally{setToken(null);S=null;X.cache={}}return 'anim'}
- if(a=='mark'){await api('mark',S.me.boss?{id:+d.id}:await where());await xload();return}
+ if(a=='logout'){if(V.out!==true){V.out=true;V.note='Chiqish uchun yana bir marta bosing.';return}V.out=false;try{await pushOff();cacheClear();await api('logout')}finally{setToken(null);S=null;X.cache={}}return 'anim'}
+ if(a=='mark'){await api('mark',d.id?{id:+d.id}:await where());await xload();return}
  if(a=='branchloc'){const g=await where();if(!g.lat){V.note='Joylashuv olinmadi. Ruxsat bering.';return}if(await api('branchloc',{id:+d.id,...g}))V.note='Joylashuv saqlandi.';return}
  if(a=='quick'){if(!V.to||!num('s0')){V.note='Xodimni tanlang va summani yozing.';return}if(await api('pay',{id:V.to,type:'Avans',sum:num('s0')})){V.note='Avans yozildi.';V.to=null;return 'anim'}return}
  if(a=='addemp'){if(await api('addemp',{name:val('n'),phone:val('ph'),pass:val('pw'),role:val('r'),branch:+val('b'),pay:num('p')})){await zapi('setsched',{phone:val('ph'),shift:+val('sh'),off:X.off});await zsched();X.off=[];V.page='emps';return 'anim'}return}
