@@ -289,7 +289,7 @@
     <div class="pad">
       <div class="row between wrap gap"><h1>Ombor</h1>
         <div class="seg" id="om-seg"><button data-v="qoldiq" class="on">Qoldiq</button><button data-v="inv">Inventarizatsiya</button>
-          <button data-v="kochir">Ko'chirish</button><button data-v="chiqim">Hisobdan chiqarish</button><button data-v="yorliq">Narx yorliqlari</button></div></div>
+          <button data-v="kochir">Ko'chirish</button><button data-v="chiqim">Hisobdan chiqarish</button><button data-v="yorliq">Narx yorliqlari</button><button data-v="narx">Narx nazorati</button></div></div>
       <section id="om-qoldiq" class="ad">
         <div class="row gap wrap end"><label class="grow">Qidiruv<input id="om-q" placeholder="nomi, artikul yoki shtrix-kod"></label>
           <label class="row gap small"><input type="checkbox" id="om-only"> Faqat bor tovarlar</label><button class="btn" id="om-xls">Excel</button></div>
@@ -298,6 +298,15 @@
       <section id="om-inv" class="ad" hidden></section>
       <section id="om-kochir" class="ad" hidden></section>
       <section id="om-chiqim" class="ad" hidden></section>
+      <section id="om-narx" class="ad" hidden>
+        <div class="row gap wrap end"><label>Davr<select id="nz-days"><option value="7">7 kun</option><option value="30" selected>30 kun</option><option value="90">90 kun</option></select></label>
+          <label class="row gap small"><input type="checkbox" id="nz-down"> Faqat arzonlashganlar</label>
+          <label class="row gap small"><input type="checkbox" id="nz-stock" checked> Faqat qoldig'i borlar</label>
+          <span class="grow"></span><button class="btn" id="nz-xls">Excel</button></div>
+        <p class="muted small">Tannarx oshsa va yangi tannarx + ustama hozirgi narxdan baland bo'lsa — narx o'zi ko'tariladi (Telegramga xabar keladi). Arzonlashsa — narx tushmaydi, shu yerda ko'rinadi: xohlasangiz narxni yozib yoki «Tavsiya»ni bosib o'zgartirasiz.</p>
+        <div class="card" id="nz-below"></div>
+        <div class="card" id="nz-list"></div>
+      </section>
       <section id="om-yorliq" class="ad" hidden>
         <div class="card">
           <div class="yl-bar"><label class="grow">Tovar qo'shish (skaner yoki nom)<input id="yl-q" autocomplete="off"></label>
@@ -554,13 +563,13 @@
 <div id="print-area"></div>
 <div id="label-area"></div>
 
-<script type="module" src="app.js?v=202612171431"></script>
-<script type="module" src="app2.js?v=202612171431"></script>
+<script type="module" src="app.js?v=202612241900"></script>
+<script type="module" src="app2.js?v=202612241900"></script>
 <script>
   // internetsiz ishlash: sahifa fayllarini kompyuterda saqlash
   if ("serviceWorker" in navigator && location.protocol === "https:") addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 </script>
 <script defer src="anim.js?v=4"></script>
-<script type="module" src="app3.js?v=202612171432"></script>
+<script type="module" src="app3.js?v=202612241900"></script>
 </body>
 </html>

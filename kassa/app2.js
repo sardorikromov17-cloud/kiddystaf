@@ -336,9 +336,74 @@ $("#mj-tkun").addEventListener("click", (e) => { const tr = e.target.closest("[d
 seg("#om-seg", (v) => omTab(v));
 function omTab(v) {
   $$("#p-ombor .ad").forEach((s) => (s.hidden = s.id !== "om-" + v));
-  ({ qoldiq: loadStock, inv: loadInv, kochir: loadTransfers, chiqim: loadWriteoffs, yorliq: renderLabels })[v]?.();
+  ({ qoldiq: loadStock, inv: loadInv, kochir: loadTransfers, chiqim: loadWriteoffs, yorliq: renderLabels, narx: loadNarx })[v]?.();
 }
 K.pageHooks.ombor = async () => { await ensureCatalog(); omTab(segVal("#om-seg") || "qoldiq"); };
+
+// ---------- Narx nazorati: tannarxi o'zgargan va tannarxdan arzon sotilayotgan tovarlar ----------
+let NZ = null;
+async function loadNarx() {
+  const box = $("#nz-list"), bl = $("#nz-below"); box.innerHTML = `<p class="muted">Yuklanmoqda…</p>`; bl.innerHTML = "";
+  const { data, error } = await sb.rpc("price_review", { p_filial: filialId(), p_days: Number($("#nz-days").value) || 30 });
+  if (error) { box.innerHTML = `<p class="err">${esc(errText(error))}</p>`; return; }
+  NZ = data; renderNarx();
+}
+const nzPct = (a, b) => (Number(a) > 0 ? Math.round(((Number(b) - Number(a)) / Number(a)) * 100) : 0);
+function nzRows() {
+  const down = $("#nz-down").checked, st = $("#nz-stock").checked;
+  return (NZ?.changes || []).filter((r) => (!down || Number(r.new_cost) < Number(r.old_cost)) && (!st || Number(r.qty) > 0));
+}
+function nzPriceCell(r, mgr) {
+  const m = Number(r.price) > 0 && Number(r.new_cost ?? r.cost) > 0 ? Math.round((Number(r.price) / Number(r.new_cost ?? r.cost) - 1) * 100) : null;
+  return `<td class="r">${mgr ? `<input type="number" min="0" step="1000" data-nzp="${r.id}" value="${r.price ?? ""}" style="width:100px;text-align:right">` : fmt(r.price ?? 0)}
+    ${m != null ? `<br><small class="${m < 0 ? "bad" : "muted"}">ustama ${m}%</small>` : ""}</td>
+    <td class="r">${fmt(r.rec)}${mgr && Number(r.rec) !== Number(r.price) ? `<br><button type="button" class="btn sm" data-nzrec="${r.id}" data-v="${r.rec}">Tavsiya</button>` : ""}</td>`;
+}
+function renderNarx() {
+  const mgr = can("rahbar", "mudir"); const below = NZ?.below || [];
+  $("#nz-below").innerHTML = below.length ? `<h3 class="bad">❗ Tannarxdan arzon sotilmoqda: ${below.length} ta</h3>
+    <p class="muted small">iBox'dagi tannarx karobka uchun yozilgan bo'lishi mumkin — avval iBox'ni tekshiring.</p>
+    <table class="tbl"><tr><th>Tovar</th><th class="r">Qoldiq</th><th class="r">Tannarx</th><th class="r">Narx</th><th class="r">Tavsiya (+${fmt(NZ.markup)}%)</th></tr>
+    ${below.map((r) => `<tr><td>${esc(r.name)}<br><small class="muted">${esc(r.sku || "")}</small></td><td class="r">${fmt(r.qty)}</td><td class="r">${fmt(r.cost)}</td>${nzPriceCell(r, mgr)}</tr>`).join("")}</table>` : "";
+  const rows = nzRows(); const show = rows.slice(0, 300);
+  const recAll = rows.filter((r) => Number(r.new_cost) < Number(r.old_cost) && Number(r.rec) < Number(r.price));
+  $("#nz-list").innerHTML = `<div class="row between wrap gap"><h3>Tannarxi o'zgargan tovarlar: ${rows.length} ta</h3>
+      ${mgr && recAll.length ? `<button class="btn" id="nz-recall">Arzonlashgan ${recAll.length} tasiga tavsiya narx</button>` : ""}</div>
+    ${rows.length ? `<table class="tbl"><tr><th>Tovar</th><th class="r">Qoldiq</th><th class="r">Tannarx</th><th>Sana</th><th class="r">Narx</th><th class="r">Tavsiya (+${fmt(NZ.markup)}%)</th></tr>
+    ${show.map((r) => { const pc = nzPct(r.old_cost, r.new_cost), up = pc > 0;
+      return `<tr><td>${esc(r.name)}<br><small class="muted">${esc(r.sku || "")}</small>${r.auto ? `<br><small class="ok">⬆ narx avtomatik oshirildi: ${fmt(r.auto.old)} → ${fmt(r.auto.new)}</small>` : ""}</td>
+        <td class="r">${fmt(r.qty)}</td>
+        <td class="r nowrap">${fmt(r.old_cost)} → <b>${fmt(r.new_cost)}</b><br><small class="${up ? "bad" : "ok"}">${up ? "▲" : "▼"} ${Math.abs(pc)}%</small></td>
+        <td class="small muted">${new Date(r.at).toLocaleDateString("uz-UZ")}</td>${nzPriceCell(r, mgr)}</tr>`; }).join("")}</table>
+      ${rows.length > 300 ? `<p class="muted small">Birinchi 300 tasi ko'rsatildi</p>` : ""}` : `<p class="muted">Bu davrda tannarxi o'zgargan tovar yo'q.</p>`}`;
+}
+async function nzSave(items) {
+  const { data, error } = await sb.rpc("set_store_prices", { p_filial: filialId(), p: items });
+  if (error) return toast(errText(error), true);
+  for (const it of items) { const p = S.products.get(it.id); if (p) p.price = it.price; }
+  toast(`${data} ta narx saqlandi ✓`); loadNarx();
+}
+$("#nz-days")?.addEventListener("change", loadNarx);
+$("#nz-down")?.addEventListener("change", renderNarx);
+$("#nz-stock")?.addEventListener("change", renderNarx);
+$("#om-narx")?.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-nzrec]");
+  if (b) return nzSave([{ id: Number(b.dataset.nzrec), price: Number(b.dataset.v) }]);
+  if (e.target.id === "nz-recall") {
+    const list = nzRows().filter((r) => Number(r.new_cost) < Number(r.old_cost) && Number(r.rec) < Number(r.price));
+    if (!(await K.uiConfirm(`${list.length} ta arzonlashgan tovar narxi tavsiya narxga (tannarx + ${fmt(NZ.markup)}%) tushiriladi. Narx yorliqlarini qayta chop etish kerak bo'ladi.`, { ok: "Ha, tushirish" }))) return;
+    nzSave(list.map((r) => ({ id: r.id, price: Number(r.rec) })));
+  }
+});
+$("#om-narx")?.addEventListener("change", async (e) => {
+  const id = Number(e.target.dataset.nzp); if (!id) return;
+  const v = Number(e.target.value); if (e.target.value === "" || !(v >= 0)) return toast("Narxni yozing", true);
+  const r = [...(NZ?.changes || []), ...(NZ?.below || [])].find((x) => x.id === id); const cost = Number(r?.new_cost ?? r?.cost ?? 0);
+  if (cost > 0 && v < cost && !(await K.uiConfirm(`Narx tannarxdan past (${fmt(cost)}). Baribir saqlansinmi?`, { ok: "Ha, saqlash", danger: true }))) { e.target.value = r?.price ?? ""; return; }
+  nzSave([{ id, price: v }]);
+});
+$("#nz-xls")?.addEventListener("click", () => exportRows("Narx nazorati", ["Tovar", "Artikul", "Qoldiq", "Eski tannarx", "Yangi tannarx", "O'zgarish %", "Sana", "Narx", "Tavsiya", "Avtomatik oshirilgan"],
+  nzRows().map((r) => [r.name, r.sku, r.qty, r.old_cost, r.new_cost, nzPct(r.old_cost, r.new_cost), new Date(r.at).toLocaleString("uz-UZ"), r.price, r.rec, r.auto ? `${r.auto.old} → ${r.auto.new}` : ""])));
 
 let STOCK = new Map();
 async function loadStock() {
@@ -367,7 +432,7 @@ function renderStock() {
       <td class="r"><b style="${low ? "color:var(--red)" : ""}">${fmt(s.qty)}</b></td><td class="r">${Number(s.reserved) ? fmt(s.reserved) : ""}</td>
       <td>${mgr ? `<input type="number" min="0" data-min value="${s.min_qty ?? ""}" placeholder="${dflt}" style="width:70px">` : esc(s.min_qty ?? "")}</td>
       <td><input data-shelf value="${esc(s.shelf || "")}" style="width:80px" ${can("omborchi", "mudir", "rahbar") ? "" : "disabled"}></td>
-      <td class="r">${p.price != null ? fmt(p.price) : "—"}</td>
+      <td class="r">${mgr ? `<input type="number" min="0" step="1000" data-price value="${p.price ?? ""}" placeholder="—" style="width:96px;text-align:right">` : p.price != null ? fmt(p.price) : "—"}</td>
       <td>${mgr ? `<input type="number" min="0" data-war value="${p.warranty_months ?? ""}" style="width:70px">` : esc(p.warranty_months ?? "")}</td></tr>`; }).join("")}</table>`;
 }
 let omT; $("#om-q").addEventListener("input", () => { clearTimeout(omT); omT = setTimeout(renderStock, 200); });
@@ -376,7 +441,13 @@ $("#om-xls").onclick = () => exportRows("Qoldiq", ["Tovar", "Artikul", "Qoldiq",
   stockRows().map(({ p, s }) => [p.name, p.sku, s.qty, s.reserved, s.min_qty, s.shelf, p.price, p.warranty_months]));
 $("#om-list").addEventListener("change", async (e) => {
   const tr = e.target.closest("[data-pid]"); if (!tr) return; const pid = Number(tr.dataset.pid); let r;
-  if (e.target.dataset.min !== undefined) r = await sb.rpc("set_min_qty", { p_product: pid, p_filial: filialId(), p_min: e.target.value === "" ? null : Number(e.target.value) });
+  if (e.target.dataset.price !== undefined) {
+    const v = Number(e.target.value); if (!(v >= 0) || e.target.value === "") return toast("Narxni yozing", true);
+    const p = S.products.get(pid); const cost = Number(p?.cost_price || 0);
+    if (cost > 0 && v < cost && !(await K.uiConfirm(`Narx tannarxdan past (${fmt(cost)}). Baribir saqlansinmi?`, { ok: "Ha, saqlash", danger: true }))) { e.target.value = p?.price ?? ""; return; }
+    r = await sb.rpc("set_store_prices", { p_filial: filialId(), p: [{ id: pid, price: v }] });
+    if (!r.error) { if (p) p.price = v; toast("Narx saqlandi ✓"); }
+  } else if (e.target.dataset.min !== undefined) r = await sb.rpc("set_min_qty", { p_product: pid, p_filial: filialId(), p_min: e.target.value === "" ? null : Number(e.target.value) });
   else if (e.target.dataset.war !== undefined) { r = await sb.rpc("set_warranty", { p_product: pid, p_months: Number(e.target.value) || 0 }); if (!r.error) S.products.get(pid).warranty_months = Number(e.target.value) || null; }
   else if (e.target.dataset.shelf !== undefined) { r = await sb.from("stock").update({ shelf: e.target.value || null }).eq("product_id", pid).eq("filial_id", filialId()); if (!r.error) S.products.get(pid).shelf = e.target.value; }
   else return;
