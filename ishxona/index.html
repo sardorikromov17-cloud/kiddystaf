@@ -155,7 +155,7 @@ async function rpc(fn,body){
 }
 async function api(action,p={}){
  const d=await rpc('ish_api',{p_token:token,p_action:action,p});
- if(d.error){if(d.error=='auth'){setToken(null);S=null;return false}V.note=d.error;return false}
+ if(d.error){if(d.error=='auth'){setToken(null);S=null;cacheClear();return false}V.note=d.error;return false}
  if(d.me){if(['mark','pay','addemp','addtask','done','addreq','branchloc','setpass'].includes(action)||(action=='req'&&p.status=='tasdiqlandi'))OK=true;S=d;if(action=='load'||action=='pay'){const y=await rpc('ish_year',{p_token:token});if(y.months)Y=y.months}}
  return true;
 }
@@ -247,7 +247,7 @@ function sum(){
  if(V.id!='pul'&&V.id!='reja')return '';
  const mon=TODAY().slice(0,7),list=(X.extra.pul||X.items).filter(x=>x.d.startsWith(mon)&&x.s=='ok');
  const inn=list.filter(x=>x.data.type=='kirim').reduce((s,x)=>s+x.num,0),out=list.filter(x=>x.data.type!='kirim'&&(x.data.type=='chiqim')).reduce((s,x)=>s+x.num,0);
- const sal=S.pays.reduce((a,p)=>a+p.sum,0);
+ const sal=Y[new Date().getMonth()]||0; /* shu oyda kassadan chiqqan pul */
  if(V.id=='pul')return boss()?`<div class="card glow"><h2>Shu oy</h2><div class="big">${cnt(inn-out-sal)} <small>so'm qoldiq</small></div><div class="cols"><div>${short(inn)}<small>Kirim</small></div><div>${short(out)}<small>Chiqim</small></div><div>${short(sal)}<small>Oylik</small></div></div></div>`:'';
  const plan=X.items.filter(x=>x.d.startsWith(mon)).reduce((s,x)=>s+x.num,0);
  return limit('Rejadan sarflandi','<small>shu oy</small>',out,money(plan),plan?out/plan:0,plan&&out>plan?'<small>Reja oshib ketdi!</small>':'');
@@ -474,7 +474,7 @@ const wRows=repRows;repRows=()=>{const h=wRows(),r=X.extra.rep,R=X.rep;if(!r||R.
  const today=r.today,[y,mo]=R.date.split('-').map(Number),end=R.date.slice(0,7)+'-'+String(new Date(y,mo,0).getDate()).padStart(2,'0');
  const m={...r,date:R.mode=='day'?R.date:(end<today?end:today)},list=S.emps.filter(e=>(!R.br||e.branch==R.br)&&(boss()||e.id==S.me.id));if(!list.length)return h;
  return h+`<div class="card scroll"><h2>${dm(m.date)} gacha oylik hisobi</h2><table><tr><th>Xodim</th><th>Oylik</th><th>Kun</th><th>Ishladi</th></tr>${list.map(e=>{const x=earned(e,m);return `<tr><td>${esc(e.name)}</td><td>${money(e.pay)}</td><td>${x.k} / ${x.work}</td><td>${money(x.val)}</td></tr>`}).join('')}</table></div>`};
-const wMonths=P.months;P.months=()=>{const l=X.extra.locks||[],now=new Date().toLocaleDateString('en-CA').slice(0,7);return wMonths()+`<div class="card form"><h2>Qarzni o'tkazish</h2><small>Tugagan oyda ishlaganidan ko'p olingan pul keyingi oyga qarz bo'ladi.</small><label>Qaysi oydan hisoblansin<input id="cf" type="month" value="${X.extra.from||''}"></label><button class="btn alt" data-a="wcarry">Saqlash</button></div><div class="card form"><h2>Oyni qulflash</h2><small>Qulflangan oyda to'lov va davomat yozib bo'lmaydi.</small>${l.includes(now)?'':`<button class="btn alt" data-a="wlock">${V.sure=='lock'?'Tasdiqlash uchun yana bosing':MON[new Date().getMonth()]+' oyini qulflash'}</button>`}${l.map(m=>`<div class="res"><span>🔒 ${m}</span><button class="pill" data-a="wunlock" data-m="${m}">Ochish</button></div>`).join('')}</div>`};
+const wMonths=P.months;P.months=()=>{const l=X.extra.locks||[],now=new Date().toLocaleDateString('en-CA').slice(0,7);return wMonths()+`<div class="card form"><h2>Qarzni o'tkazish</h2><small>Tugagan oyda ishlaganidan ko'p olingan pul keyingi oyga qarz bo'ladi.</small><label>Qaysi oydan hisoblansin<input id="cf" type="month" value="${X.extra.from||''}"></label><button class="btn alt" data-a="wcarry">Saqlash</button></div><div class="card form"><h2>Oyni qulflash</h2><small>Qulflangan oyga to'lov yozib, o'tgan kunlarini o'zgartirib bo'lmaydi.</small>${l.includes(now)?'':`<button class="btn alt" data-a="wlock">${V.sure=='lock'?'Tasdiqlash uchun yana bosing':MON[new Date().getMonth()]+' oyini qulflash'}</button>`}${l.map(m=>`<div class="res"><span>🔒 ${m}</span><button class="pill" data-a="wunlock" data-m="${m}">Ochish</button></div>`).join('')}</div>`};
 P.tg=()=>{const t=X.extra.tg;return head('Telegram hisobot','more')+(!t?'<small>Yuklanmoqda...</small>':`<div class="card form"><small>1. Telegramda @BotFather → /newbot → tokenni nusxalang.<br>2. Botni hisobot guruhiga qo'shing.<br>3. Guruh ID sini yozing (odatda -100 bilan boshlanadi).</small>${inp('w_tk','Bot tokeni',`type="password" autocomplete="off" placeholder="${t.has?'Saqlangan (o\'zgartirmasangiz bo\'sh qoldiring)':''}"`)}${inp('w_ch','Guruh ID',`value="${esc(t.chat)}"`)}${inp('w_at','Har kuni soat nechada',`type="time" value="${t.at}"`)}<label>Avtomatik yuborish<select id="w_on">${opts([['1','Yoqilgan'],['0',"O'chirilgan"]],t.on?'1':'0')}</select></label><button class="btn" data-a="wtg">Saqlash</button><button class="btn alt" data-a="wtgsend">Hozir sinab yuborish</button>${t.status?`<small>Oxirgi yuborish: ${t.status==200?'✓ yetib bordi':'xato (kod '+t.status+')'}</small>`:''}</div>`)};
 const wMore=P.more;P.more=()=>boss()?wMore().replace(/(<h2 class="cat">Sozlamalar<\/h2><div class="grid three">)/,(s)=>s+tile(['tg','Telegram','bell'])):wMore();
 const wLoad=zload;zload=async(page,e)=>{await wLoad(page,e);
@@ -762,7 +762,9 @@ async function act(d,b){
  if(a=='login'||a=='setup'){const r=a=='login'?await rpc('ish_login',{p_phone:val('ph'),p_pass:val('pw')}):await rpc('ish_setup',{p_code:val('code'),p_name:val('n'),p_phone:val('ph'),p_pass:val('pw')});if(r.error){V.note=r.error;return}setToken(r.token);await enter();return 'done'}
  if(a=='retry'){await enter();return 'done'}
  if(a=='logout'){if(V.out!==true){V.out=true;V.note='Chiqish uchun yana bir marta bosing.';return}V.out=false;try{await pushOff();cacheClear();await api('logout')}finally{setToken(null);S=null;X.cache={}}return 'anim'}
- if(a=='mark'){await api('mark',d.id?{id:+d.id}:await where());await xload();return}
+ if(a=='mark'){const id=d.id?+d.id:S.me.id,att=S.att[id];
+  if(att&&!att.out&&V.ketdi!=id){V.ketdi=id;V.note='Ishni tugatdingizmi? Tasdiqlash uchun “Ketdi” tugmasini yana bosing.';return}V.ketdi=null;
+  await api('mark',d.id?{id:+d.id}:await where());await xload();return}
  if(a=='branchloc'){const g=await where();if(!g.lat){V.note='Joylashuv olinmadi. Ruxsat bering.';return}if(await api('branchloc',{id:+d.id,...g}))V.note='Joylashuv saqlandi.';return}
  if(a=='quick'){if(!V.to||!num('s0')){V.note='Xodimni tanlang va summani yozing.';return}if(await api('pay',{id:V.to,type:'Avans',sum:num('s0')})){V.note='Avans yozildi.';V.to=null;return 'anim'}return}
  if(a=='addemp'){if(await api('addemp',{name:val('n'),phone:val('ph'),pass:val('pw'),role:val('r'),branch:+val('b'),pay:num('p')})){await zapi('setsched',{phone:val('ph'),shift:+val('sh'),off:X.off});await zsched();X.off=[];V.page='emps';return 'anim'}return}
