@@ -1315,12 +1315,7 @@ async function openReceipt(id) {
     <p>${r.payments.map((p) => `${esc(typeName(p.method))}: <b>${fmt(p.amount_uzs)}</b>`).join(" · ")}</p>
     <div class="row gap end"><button class="btn" id="rc-print">Qayta chop etish</button>
     ${r.status !== "returned" ? `<button class="btn primary" id="rc-ret">Qaytarish</button>` : ""}</div>`);
-  $("#rc-print").onclick = async () => {
-    // nusxada ham baholash QR'i chiqadi (hali baho berilmagan bo'lsa)
-    let token = null;
-    try { const { data } = await sb.from("receipts").select("rate_token,rated_at").eq("id", r.id).maybeSingle(); if (data && !data.rated_at) token = data.rate_token; } catch { /* internet yo'q — QR'siz */ }
-    printReceipt({ items: r.items, discount: r.discount, customer: r.customer }, { pays: r.payments, change: 0 }, r.id, 0, { copy: true, date: r.created_at, cashier: r.cashier, token });
-  };
+  $("#rc-print").onclick = () => printReceipt({ items: r.items, discount: r.discount, customer: r.customer }, { pays: r.payments, change: 0 }, r.id, 0, { copy: true, date: r.created_at, cashier: r.cashier }); // nusxada baholash QR'i yo'q (egasi qarori, 24.12)
   if ($("#rc-ret")) $("#rc-ret").onclick = () => { d2.close(); goPage("qaytar"); qtSeg("new"); $("#qt-rid").value = r.id; loadReturnReceipt(r); };
 }
 
