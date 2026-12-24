@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Kiddy Ishxona</title>
 <meta name="claude:search" content="Kiddy Ishxona - xodimlar ilovasi: davomat, oylik, topshiriq, so'rov va chat. Suyuq animatsiyali dizayn, to'q va yorug' rejim, to'q sariq ranglar.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#D9D8DF">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ishxona">
@@ -95,6 +95,14 @@ select.dd-src{display:none}
 #menu button:hover,#menu button:focus-visible{background:var(--on);outline:0}
 #menu button.on{background:linear-gradient(180deg,var(--or2),var(--or));color:#2A1205;font-weight:600}
 @keyframes drop{from{opacity:0;transform:scale(.7,.5)}}
+/* iPhone: ekran qimirlamasin, yaqinlashib va yonga siljib ketmasin */
+html,body{width:100%;max-width:100%;overflow-x:hidden;overflow-x:clip;overscroll-behavior:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{touch-action:pan-y;background-attachment:scroll;min-height:100dvh}
+button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+input,select,textarea{font-size:16px!important}
+.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.grid.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+#app{width:100%;padding-top:calc(16px + env(safe-area-inset-top));padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+nav{bottom:calc(12px + env(safe-area-inset-bottom))}
 ::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -357,6 +365,13 @@ async function refresh(){
  try{await api('load');if(n!=NAV||!S){if(!S)render();return}await xload()}catch(e){V.note="Internet bilan bog'lanib bo'lmadi."}
  if(n!=NAV)return;X.loading=false;const k=keep(),changed=V.note;render(false);restore(k);if(changed)scrollTo({top:0,behavior:'smooth'});
 }
+/* summa maydonlari: yozilayotganda 10 000 000 ko'rinishida ajratiladi */
+const SUMS=['s','s0','p','f_num'];
+document.addEventListener('input',e=>{const el=e.target;if(!SUMS.includes(el.id))return;
+ const left=el.value.slice(0,el.selectionStart??el.value.length).replace(/\D/g,'').length,d=el.value.replace(/\D/g,'').slice(0,12),v=d.replace(/\B(?=(\d{3})+(?!\d))/g,' ');
+ el.value=v;let i=0,n=0;while(i<v.length&&n<left){if(v[i]!=' ')n++;i++}try{el.setSelectionRange(i,i)}catch(_){}});
+/* iPhone'da ikki barmoq bilan kattalashtirishni o'chirish */
+['gesturestart','gesturechange','dblclick'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 const val=id=>document.getElementById(id)?.value.trim()||'';
 const num=id=>Number(val(id).replace(/\D/g,''));
 const where=()=>new Promise(res=>{if(!navigator.geolocation)return res({});navigator.geolocation.getCurrentPosition(p=>res({lat:p.coords.latitude,lng:p.coords.longitude}),()=>res({}),{enableHighAccuracy:true,timeout:10000})});
