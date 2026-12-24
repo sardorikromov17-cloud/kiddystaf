@@ -819,3 +819,22 @@ body.resizing{cursor:col-resize;user-select:none}
 .ib-lkmsg .ok{color:#3d7a1f}.ib-lkmsg .bad{color:#EA5252}
 @media (max-width:900px){.ib-grid{grid-template-columns:1fr 1fr}.ib-cb{display:block;overflow-x:auto}}
 .ib-grid label{min-width:0}.ib-grid input{width:100%;min-width:0;box-sizing:border-box}
+
+/* ===== 24.12: chek chapda, tovarlar o'ngda; tor chek ustunida qatorlar siqilmaydi ===== */
+@media (min-width:821px){
+  .kassa{grid-template-columns:auto auto minmax(0,1fr)}
+  .kassa>.col-cart{grid-column:1;border-left:0;border-right:1px solid var(--line);box-shadow:6px 0 24px rgba(20,24,60,.04)}
+  .kassa>.split{grid-column:2}
+  .kassa>.col-main{grid-column:3}
+}
+.col-cart{container-type:inline-size}
+.cart{overflow-x:hidden;scrollbar-width:thin}
+.ci .nm{overflow-wrap:anywhere}
+@container (max-width:380px){
+  .ci{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 8px}
+  .ci .nm{grid-column:1/3}
+  .ci .del{grid-column:3;grid-row:1}
+  .ci .qty{grid-column:1;grid-row:2}
+  .ci .sum{grid-column:2/4;grid-row:2;width:auto;flex-direction:row;align-items:center;justify-content:flex-end;gap:6px}
+  .cart-actions .btn svg{display:none}
+}

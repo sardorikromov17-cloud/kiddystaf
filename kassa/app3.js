@@ -259,7 +259,7 @@ K.afterStart = () => {
   try { apply(Number(localStorage.getItem(KEY)) || 0); } catch { /* yo'q */ }
   let drag = null;
   sp.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, w: cart.getBoundingClientRect().width }; sp.setPointerCapture(e.pointerId); sp.classList.add("on"); document.body.classList.add("resizing"); e.preventDefault(); });
-  sp.addEventListener("pointermove", (e) => { if (drag) apply(drag.w + (drag.x - e.clientX)); });
+  sp.addEventListener("pointermove", (e) => { if (drag) apply(drag.w + (e.clientX - drag.x)); });
   const end = () => { if (!drag) return; drag = null; sp.classList.remove("on"); document.body.classList.remove("resizing");
     try { localStorage.setItem(KEY, String(Math.round(cart.getBoundingClientRect().width))); } catch { /* yo'q */ } };
   sp.addEventListener("pointerup", end); sp.addEventListener("pointercancel", end);
