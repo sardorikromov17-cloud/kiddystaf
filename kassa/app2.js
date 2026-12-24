@@ -783,6 +783,7 @@ async function qrData(text, cell = 3) {
 }
 // 24.12: termal printer faqat qora/oq nuqta bosadi (203 dpi = 8 nuqta/mm). Rangli logo nuqta-nuqta bo'lib xiralashadi —
 // shuning uchun logo printerning o'z o'lchamida sof qoraga aylantiriladi, QR katakchasi esa butun nuqtaga teng bo'ladi.
+const BEAR = "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iODAwIiBoZWlnaHQ9IjkyMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB2aWV3Qm94PSIwIDAgNDAwIDQ2MCI+PGcgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48ZWxsaXBzZSBjeD0iMTE4IiBjeT0iMzg1IiByeD0iNjIiIHJ5PSI1MiIgZmlsbD0iI2ZmZiIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjExIi8+PGVsbGlwc2UgY3g9IjI4MiIgY3k9IjM4NSIgcng9IjYyIiByeT0iNTIiIGZpbGw9IiNmZmYiIHN0cm9rZT0iIzAwMCIgc3Ryb2tlLXdpZHRoPSIxMSIvPjxlbGxpcHNlIGN4PSIyMDAiIGN5PSIzMTUiIHJ4PSIxMTIiIHJ5PSIxMTgiIGZpbGw9IiNmZmYiIHN0cm9rZT0iIzAwMCIgc3Ryb2tlLXdpZHRoPSIxMSIvPjxlbGxpcHNlIGN4PSIyMDAiIGN5PSIzMzIiIHJ4PSI3MCIgcnk9IjgwIiBmaWxsPSIjZmZmIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMTEiLz48ZWxsaXBzZSBjeD0iNzgiIGN5PSIyOTIiIHJ4PSIzNiIgcnk9IjYyIiB0cmFuc2Zvcm09InJvdGF0ZSgzMiA3OCAyOTIpIiBmaWxsPSIjZmZmIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMTEiLz48ZWxsaXBzZSBjeD0iMzIyIiBjeT0iMjkyIiByeD0iMzYiIHJ5PSI2MiIgdHJhbnNmb3JtPSJyb3RhdGUoLTMyIDMyMiAyOTIpIiBmaWxsPSIjZmZmIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMTEiLz48Y2lyY2xlIGN4PSIxMTIiIGN5PSIzOTgiIHI9IjMwIiBmaWxsPSIjZmZmIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMTEiLz48Y2lyY2xlIGN4PSIyODgiIGN5PSIzOTgiIHI9IjMwIiBmaWxsPSIjZmZmIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMTEiLz48Y2lyY2xlIGN4PSI5NiIgY3k9IjcyIiByPSI0NiIgZmlsbD0iI2ZmZiIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjExIi8+PGNpcmNsZSBjeD0iMzA0IiBjeT0iNzIiIHI9IjQ2IiBmaWxsPSIjZmZmIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMTEiLz48Y2lyY2xlIGN4PSI5NiIgY3k9Ijc0IiByPSIyNSIgZmlsbD0iI2ZmZiIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjExIi8+PGNpcmNsZSBjeD0iMzA0IiBjeT0iNzQiIHI9IjI1IiBmaWxsPSIjZmZmIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMTEiLz48ZWxsaXBzZSBjeD0iMjAwIiBjeT0iMTM4IiByeD0iMTMyIiByeT0iMTE0IiBmaWxsPSIjZmZmIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMTEiLz48ZWxsaXBzZSBjeD0iMjAwIiBjeT0iMTc2IiByeD0iNjIiIHJ5PSI0OCIgZmlsbD0iI2ZmZiIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjExIi8+PGVsbGlwc2UgY3g9IjIwMCIgY3k9IjE1NCIgcng9IjIxIiByeT0iMTQiIGZpbGw9IiMwMDAiLz48cGF0aCBkPSJNMjAwIDE2OHYxNE0xNzIgMTg0cTI4IDI4IDU2IDAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzAwMCIgc3Ryb2tlLXdpZHRoPSI3Ii8+PGNpcmNsZSBjeD0iMTQyIiBjeT0iMTI0IiByPSIxMyIgZmlsbD0iIzAwMCIvPjxjaXJjbGUgY3g9IjI1OCIgY3k9IjEyNCIgcj0iMTMiIGZpbGw9IiMwMDAiLz48Y2lyY2xlIGN4PSIxNDciIGN5PSIxMTkiIHI9IjQuNSIgZmlsbD0iI2ZmZiIvPjxjaXJjbGUgY3g9IjI2MyIgY3k9IjExOSIgcj0iNC41IiBmaWxsPSIjZmZmIi8+PHBhdGggZD0iTTIwMCAyNTBMMTQyIDIyMlExMjYgMjUwIDE0MiAyNzhaIE0yMDAgMjUwTDI1OCAyMjJRMjc0IDI1MCAyNTggMjc4WiIgZmlsbD0iIzAwMCIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjExIi8+PGNpcmNsZSBjeD0iMjAwIiBjeT0iMjUwIiByPSIxNyIgZmlsbD0iI2ZmZiIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjExIi8+PC9nPjwvc3ZnPg=="; // chekdagi ayiqcha
 const BW = new Map();
 async function bwLogo(src, mm) {
   const key = mm + "|" + src; if (BW.has(key)) return BW.get(key);
@@ -815,30 +816,30 @@ async function receiptHtml(t, c, id, pts, opt = {}) {
   if (T.rate_qr !== false && id && opt.token) qrs.push({ label: "Sotuvchini baholang", ...(await qrThermal(rateUrl(id, opt.token), (T.qr || []).some((q) => q.url))) });
   for (const q of T.qr || []) if (q.url) qrs.push({ label: q.label, ...(await qrThermal(q.url, true)) });
   const war = t.items.filter((i) => i.warranty);
-  const lw = Math.min(Number(T.logo_w) || 46, Number(T.width) === 58 ? 46 : 64);
-  const logo = T.logo ? await bwLogo(T.logo, lw) : "";
+  const nf = (n) => fmt(n).replace(/\s/g, "\u00a0"); // summa ikki qatorga bo'linmasin
+  const w58 = Number(T.width) === 58;
+  const lw = Math.min(Number(T.logo_w) || 46, w58 ? 44 : 62);
+  const logo = T.logo ? await bwLogo(T.logo, lw) : ""; const bw = w58 ? 17 : 22; const bear = await bwLogo(BEAR, bw);
+  const tot = nf(total), box = T.header || (T.footer ? "" : "Xaridingiz uchun rahmat!");
+  const row = (a, b) => `<div class="r-row"><span>${a}</span><span>${b}</span></div>`;
   return `${T.bg && T.bg_print === true ? `<img class="r-bg" src="${T.bg}" style="opacity:${Number(T.bg_opacity ?? 0.08)};width:${Number(T.bg_size) || 100}%">` : ""}
-    ${T.logo ? `<div class="r-c"><img class="r-logo" src="${logo}" style="width:${lw}mm;max-width:100%;max-height:none;height:auto"></div>` : `<div class="r-c r-big">KIDDY TOYS</div>`}
-    <div class="r-c r-shop">${esc(S.filial?.name || "")}${S.filial?.phone ? " · " + esc(S.filial.phone) : ""}</div>
-    ${T.header ? `<div class="r-c r-pre">${esc(T.header)}</div>` : ""}
+    ${logo ? `<div class="r-c"><img class="r-logo" src="${logo}" style="width:${lw}mm;max-width:100%;max-height:none;height:auto"></div>` : `<div class="r-c r-big">KIDDY TOYS</div>`}
+    <div class="r-c r-shop">${esc(S.filial?.name || "")}${S.filial?.phone ? "<br>" + esc(S.filial.phone) : ""}</div>
     ${opt.copy ? `<div class="r-c r-big">NUSXA</div>` : ""}
     ${S.training ? `<div class="r-c r-big">O'QUV — HAQIQIY CHEK EMAS</div>` : ""}
-    <div class="r-c">Chek ${id ? "#" + id : "(offlayn)"} · ${date.toLocaleString("ru-RU")}</div>
-    <div class="r-c">Kassir: ${esc(opt.cashier || S.me?.full_name || "")}</div>
-    <div class="r-hr"></div>
-    ${t.items.map((i) => `<div class="r-name">${esc(i.name)}</div><div class="r-row"><span>${i.qty} × ${fmt(i.price)}</span><span>${fmt(i.qty * i.price)}</span></div>${i.disc ? `<div class="r-row r-sm"><span>  chegirma</span><span>−${fmt(i.disc)}</span></div>` : ""}`).join("")}
-    <div class="r-hr"></div>
-    ${disc ? `<div class="r-row"><span>Chegirma</span><span>−${fmt(disc)}</span></div>` : ""}
-    ${promo ? `<div class="r-row"><span>Promo ${esc(t.promo?.code || "")}</span><span>−${fmt(promo)}</span></div>` : ""}
-    <div class="r-row r-total"><span>JAMI</span><span>${fmt(total)}</span></div>
-    ${(c.pays || []).map((p) => `<div class="r-row"><span>${esc(p.method === "avans" ? "Avans (bron)" : K.typeName(p.method))}${p.method === "usd" ? ` $${p.given}` : ""}</span><span>${fmt(p.amount_uzs)}</span></div>`).join("")}
-    ${c.change ? `<div class="r-row"><span>Qaytim</span><span>${fmt(c.change)}</span></div>` : ""}
-    ${t.customer ? `<div class="r-row"><span>${esc(t.customer.full_name)}</span><span>+${fmt(pts || 0)} ball</span></div>` : ""}
+    <div class="r-c r-meta">Chek ${id ? "#" + id : "(offlayn)"} · ${date.toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}<br>Kassir: ${esc(opt.cashier || S.me?.full_name || "")}</div>
+    <div class="r-box">${t.items.map((i) => `<div class="r-it"><div class="r-name">${esc(i.name)}</div>${row(`${i.qty} × ${nf(i.price)}`, nf(i.qty * i.price))}${i.disc ? `<div class="r-row r-sm"><span>chegirma</span><span>−${nf(i.disc)}</span></div>` : ""}</div>`).join("")}</div>
+    ${disc ? row("Chegirma", "−" + nf(disc)) : ""}
+    ${promo ? row("Promo " + esc(t.promo?.code || ""), "−" + nf(promo)) : ""}
+    <div class="r-sum"><img src="${bear}" style="width:${bw}mm" alt=""><div><div class="r-jl">JAMI</div><div class="r-jami${w58 ? (tot.length > 9 ? " xl" : tot.length > 6 ? " long" : "") : tot.length > 9 ? " long" : ""}">${tot}</div>
+      ${(c.pays || []).map((p) => `<div>${esc(p.method === "avans" ? "Avans (bron)" : K.typeName(p.method))}${p.method === "usd" ? ` $${p.given}` : ""}: ${nf(p.amount_uzs)}</div>`).join("")}
+      ${c.change ? `<div>Qaytim: ${nf(c.change)}</div>` : ""}</div></div>
+    ${t.customer ? row(esc(t.customer.full_name), `+${nf(pts || 0)} ball`) : ""}
     ${war.length ? `<div class="r-hr"></div><div class="r-c">KAFOLAT</div>${war.map((i) => { const d = new Date(date); d.setMonth(d.getMonth() + Number(i.warranty));
-      return `<div class="r-row"><span>${esc(i.name.slice(0, 22))}</span><span>${d.toLocaleDateString("ru-RU")} gacha</span></div>`; }).join("")}` : ""}
-    <div class="r-hr"></div>
-    ${T.footer ? `<div class="r-c r-pre">${esc(T.footer)}</div>` : `<div class="r-c">Xaridingiz uchun rahmat!</div>`}
-    ${qrs.length ? `<div class="r-qrs">${qrs.map((q) => `<div><img src="${q.img}" style="width:${q.mm}mm;height:${q.mm}mm"><div>${esc(q.label || "")}</div></div>`).join("")}</div>` : ""}`;
+      return row(esc(i.name.slice(0, 22)), d.toLocaleDateString("ru-RU") + " gacha"); }).join("")}` : ""}
+    ${box ? `<div class="r-thx r-pre">${esc(box)}</div>` : ""}
+    ${qrs.length ? `<div class="r-qrs">${qrs.map((q) => `<div><img src="${q.img}" style="width:${q.mm}mm;height:${q.mm}mm"><div>${esc(q.label || "")}</div></div>`).join("")}</div>` : ""}
+    ${T.footer ? `<div class="r-c r-pre r-foot">${esc(T.footer)}</div>` : ""}`;
 }
 K.printReceipt = async (t, c, id, pts, opt = {}) => {
   const area = $("#print-area"); area.classList.remove("lbl-mode");

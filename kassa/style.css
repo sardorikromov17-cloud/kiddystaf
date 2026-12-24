@@ -864,3 +864,19 @@ body.resizing{cursor:col-resize;user-select:none}
 .new-ver{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:60;border:0;border-radius:12px;padding:9px 20px;background:var(--brand);color:#fff;box-shadow:0 8px 28px rgba(20,24,60,.3);cursor:pointer;display:flex;flex-direction:column;align-items:center;font:inherit;line-height:1.3}
 .new-ver span{font-size:12px;opacity:.9}
 @media print{.new-ver{display:none}}
+
+/* ===== chek dizayni C (24.12): ramkadagi tovarlar, ayiqcha va katta JAMI ===== */
+.r-meta{font-size:.9em}
+.r-box{border:2.5px solid #000;border-radius:14px;padding:5px 9px 7px;margin:8px 0 7px}
+.r-it{padding:5px 0}.r-it+.r-it{border-top:2px dotted #000}
+#print-area .r-it .r-name,.rcpt-prev .r-it .r-name{margin-top:0}
+.r-sum{display:flex;align-items:flex-end;justify-content:space-between;gap:6px;margin:8px 0}
+.r-sum>img{flex:none;height:auto;image-rendering:pixelated}
+.r-sum>div{text-align:right;min-width:0}
+.r-jl{font-size:1.15em}
+.r-jami{font-size:2.3em;font-weight:900;line-height:1.05;white-space:nowrap;margin-bottom:4px}
+.r-jami.long{font-size:1.75em}
+.r-thx{border:2.5px solid #000;border-radius:13px;padding:6px;margin:8px 0 10px;text-align:center;font-size:1.08em}
+.r-foot{font-size:.88em;margin-top:6px}
+.r-jami.xl{font-size:1.35em}
+#print-area .r-row>span:first-child,.rcpt-prev .r-row>span:first-child{min-width:0;overflow-wrap:anywhere}

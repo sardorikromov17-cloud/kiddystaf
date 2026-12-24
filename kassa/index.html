@@ -10,7 +10,7 @@
 <title>Kiddy POS — Kassa</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=202612242210">
+<link rel="stylesheet" href="style.css?v=202612242225">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#232848">
 <link rel="apple-touch-icon" href="img/k192.png">
@@ -474,7 +474,7 @@
             <label><span>Fon o'lchami <b class="rng-v" id="tp-bg-sv"></b></span><input type="range" name="bg_size" min="30" max="100" step="5"></label>
             <label>Fon xiraligi<input type="range" name="bg_opacity" min="0.03" max="0.3" step="0.01"></label>
             <label class="row gap small"><input type="checkbox" name="bg_print"> Fonni qog'ozga chop etish (termal printerda yozuvlarni xiralashtiradi)</label>
-            <label>Yuqoridagi matn<textarea name="header" rows="2"></textarea></label>
+            <label>Ramka ichidagi matn<textarea name="header" rows="2"></textarea></label>
             <label>Pastdagi matn<textarea name="footer" rows="3"></textarea></label>
             <label class="row gap small"><input type="checkbox" name="rate_qr"> Sotuvchini baholash QR-kodi</label>
             <h2>Ijtimoiy tarmoqlar QR</h2>
@@ -565,13 +565,13 @@
 <div id="print-area"></div>
 <div id="label-area"></div>
 
-<script type="module" src="app.js?v=202612242210"></script>
-<script type="module" src="app2.js?v=202612242210"></script>
+<script type="module" src="app.js?v=202612242225"></script>
+<script type="module" src="app2.js?v=202612242225"></script>
 <script>
   // internetsiz ishlash: sahifa fayllarini kompyuterda saqlash
   if ("serviceWorker" in navigator && location.protocol === "https:") addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 </script>
-<script defer src="anim.js?v=202612242210"></script>
-<script type="module" src="app3.js?v=202612242210"></script>
+<script defer src="anim.js?v=202612242225"></script>
+<script type="module" src="app3.js?v=202612242225"></script>
 </body>
 </html>

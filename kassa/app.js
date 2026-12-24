@@ -926,7 +926,7 @@ function printArea() {
   const fs = { s: 11.5, m: 13, l: 14.5 }[T.font || "m"];
   const wcss = lbl ? "" : Number(T.width) === 58
     ? `@media print{@page{size:58mm auto;margin:0}#print-area{width:50mm!important;padding:1.5mm 2mm!important;font-size:${fs - 1}px!important}}`
-    : `@media print{@page{size:80mm auto;margin:0}#print-area{width:72mm!important;font-size:${fs}px!important}}`;
+    : `@media print{@page{size:80mm auto;margin:0}#print-area{width:72mm!important;padding:2mm 6.5mm 2mm 1.5mm!important;font-size:${fs}px!important}}`;
   const d = fr.contentDocument;
   d.open();
   d.write(`<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="${css}">
