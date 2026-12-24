@@ -8,26 +8,28 @@
   const fmt = (n, dec) => (dec ? n.toFixed(dec) : Math.round(n).toLocaleString("ru-RU").replace(/,/g, " ")).replace(/\u00a0/g, " ");
 
   // 1) Raqamlar «oqib kiradi»: matndagi son eski qiymatdan yangisiga sanaladi
-  const busy = new WeakSet(), last = new WeakMap();
+  // o'zimiz yozgan matn el.__w da; boshqa har qanday yozuv — yangi qiymat (animatsiya o'sha joydan davom etadi)
+  const last = new WeakMap(), run = new WeakMap();
+  const put = (el, t) => { el.__w = t; el.textContent = t; };
   function countTo(el, from, text) {
-    const m = text.match(NUM); if (!m) return;
-    const to = parse(m[0]); if (!isFinite(to) || !isFinite(from) || from === to) return;
+    const prev = run.get(el); if (prev) { cancelAnimationFrame(prev.raf); run.delete(el); }
+    const m = text.match(NUM); if (!m) { last.set(el, NaN); return; }
+    const to = parse(m[0]);
+    if (!isFinite(to) || !isFinite(from) || from === to) { last.set(el, to); el.classList.remove("num-run"); return; }
     const dec = (m[0].split(/[.,]/)[1] || "").length, pre = text.slice(0, m.index), suf = text.slice(m.index + m[0].length);
     const t0 = performance.now(), dur = Math.min(700, 320 + Math.log10(Math.abs(to - from) + 1) * 60);
-    busy.add(el); el.classList.add("num-run");
+    const st = { raf: 0, cur: from }; run.set(el, st); el.classList.add("num-run");
     const step = (now) => {
-      const k = Math.min(1, (now - t0) / dur), v = from + (to - from) * ease(k);
-      el.textContent = pre + fmt(v, dec) + suf;
-      if (k < 1) requestAnimationFrame(step);
-      else { el.textContent = text; busy.delete(el); el.classList.remove("num-run"); last.set(el, to); }
+      const k = Math.min(1, (now - t0) / dur); st.cur = from + (to - from) * ease(k);
+      if (k < 1) { put(el, pre + fmt(st.cur, dec) + suf); st.raf = requestAnimationFrame(step); }
+      else { put(el, text); run.delete(el); el.classList.remove("num-run"); last.set(el, to); }
     };
-    requestAnimationFrame(step);
+    st.raf = requestAnimationFrame(step);
   }
   const COUNT = "#t-total, #zal-total, .kpi b, .ib-kpi b:not(.sm), .sum-big, .rt-sum";
   function watchNum(el, fromZero) {
-    const m = el.textContent.match(NUM); const v = m ? parse(m[0]) : NaN;
-    if (fromZero && isFinite(v) && v > 0) { const t = el.textContent; last.set(el, v); countTo(el, 0, t); }
-    else last.set(el, v);
+    const t = el.textContent, m = t.match(NUM); const v = m ? parse(m[0]) : NaN;
+    if (fromZero && isFinite(v) && v > 0) countTo(el, 0, t); else last.set(el, v);
   }
 
   // 2) Chekka yangi tovar: qator suyuq to'lqin bilan kiradi; soni o'zgarsa — yengil puls
@@ -73,15 +75,15 @@
       if (!t) continue;
       if (t.id === "cart" && !seenCart.has(t)) { seenCart.add(t); cartChanged(t); }
       if (t.id === "grid" && m.type === "childList") gridChanged(t);
-      if (t.matches?.(COUNT) && !busy.has(t)) {
-        const old = last.get(t); const text = t.textContent;
+      if (t.matches?.(COUNT) && t.textContent !== t.__w) { // tashqi yozuv: dastur yangi qiymat qo'ydi
+        const text = t.textContent, st = run.get(t), old = st ? st.cur : last.get(t);
         if (old != null && isFinite(old)) countTo(t, old, text); else watchNum(t, false);
       }
       for (const n of m.addedNodes || []) {
         if (n.nodeType !== 1) continue;
         if (n.matches?.("svg.chart")) chartIn(n); else n.querySelectorAll?.("svg.chart").forEach(chartIn);
         const nums = n.matches?.(COUNT) ? [n] : [...(n.querySelectorAll?.(COUNT) || [])];
-        nums.forEach((el) => { if (!busy.has(el)) watchNum(el, !el.closest("#cart, .totals")); });
+        nums.forEach((el) => { if (!run.has(el)) watchNum(el, !el.closest("#cart, .totals")); });
       }
     }
   });

@@ -10,7 +10,7 @@
 <title>Kiddy POS — Kassa</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=202612171429">
+<link rel="stylesheet" href="style.css?v=202612171430">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#232848">
 <link rel="apple-touch-icon" href="img/k192.png">
@@ -103,6 +103,7 @@
 
   <!-- KASSA -->
   <main id="p-kassa" class="page kassa">
+    <div id="tabs" class="tabs tabs-top" role="tablist" aria-label="Ochiq cheklar"></div>
     <div class="col-main">
       <div class="topbar">
         <div class="search">
@@ -124,7 +125,6 @@
     <div class="split" id="kassa-split" role="separator" aria-orientation="vertical" title="Sudrab kengligini o'zgartiring · ikki marta bosing — asl holiga"></div>
 
     <aside class="col-cart">
-      <div id="tabs" class="tabs" role="tablist" aria-label="Ochiq cheklar"></div>
       <div hidden><b id="tabs-count"></b><button id="tabs-clean" type="button"></button></div>
       <div class="cust-row">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
@@ -133,7 +133,7 @@
       </div>
       <div id="cust-box"></div>
       <div hidden><button id="btn-debt" type="button"></button><button id="btn-gift" type="button"></button></div>
-      <select id="seller" class="seller-sel" aria-label="Maslahatchi"><option value="">Maslahatchi —</option></select>
+      <select id="seller" class="seller-sel" aria-label="Maslahatchi" hidden><option value="">Maslahatchi —</option></select>
       <div id="cart" class="cart"></div>
       <div class="cart-actions">
         <button class="btn" id="btn-discount" title="Chegirma"><svg viewBox="0 0 24 24"><path d="M19 5 5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/></svg>Chegirma</button>
@@ -548,13 +548,13 @@
 <div id="print-area"></div>
 <div id="label-area"></div>
 
-<script type="module" src="app.js?v=202612171429"></script>
-<script type="module" src="app2.js?v=202612171429"></script>
+<script type="module" src="app.js?v=202612171430"></script>
+<script type="module" src="app2.js?v=202612171430"></script>
 <script>
   // internetsiz ishlash: sahifa fayllarini kompyuterda saqlash
   if ("serviceWorker" in navigator && location.protocol === "https:") addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 </script>
-<script defer src="anim.js?v=2"></script>
-<script type="module" src="app3.js?v=202612171429"></script>
+<script defer src="anim.js?v=3"></script>
+<script type="module" src="app3.js?v=202612171430"></script>
 </body>
 </html>
