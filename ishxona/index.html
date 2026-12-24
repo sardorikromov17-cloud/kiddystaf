@@ -56,13 +56,6 @@ nav button{height:48px;min-width:48px;border-radius:28px;display:flex;align-item
 .msg{max-width:78%;align-self:flex-start;background:var(--card);box-shadow:var(--sh);border-radius:20px;padding:10px 14px;font-size:13px}.msg.me{align-self:flex-end;background:linear-gradient(180deg,var(--or2),var(--or));color:#2A1205}
 #app.enter>*{animation:rise .25s ease-out both}#app.enter>:nth-child(2){animation-delay:.02s}#app.enter>:nth-child(3){animation-delay:.04s}#app.enter>:nth-child(4){animation-delay:.06s}#app.enter>:nth-child(n+5){animation-delay:.08s}
 @keyframes rise{from{opacity:0;transform:translateY(18px) scale(.97)}}@keyframes grow{from{transform:scaleY(0)}}@keyframes pop{from{opacity:0;transform:scale(.4)}}@keyframes wob{0%,100%{border-radius:50%}30%{border-radius:47% 53% 50% 50%/54% 50% 50% 46%}65%{border-radius:53% 47% 52% 48%/46% 52% 48% 54%}}@keyframes fill{from{transform:translateY(100%)}}
-#fx{position:fixed;inset:0;z-index:20;overflow:hidden}#veil{position:absolute;inset:0;background:var(--bg);opacity:0}
-#goo{position:absolute;inset:0;filter:url(#g) drop-shadow(0 14px 18px rgba(244,122,64,.45))}
-#goo i{position:absolute;background:var(--or)}
-#ball{position:absolute;width:128px;height:128px;left:calc(50% - 64px);top:calc(45% - 64px);border-radius:50%;background:radial-gradient(circle at 34% 28%,#FFE3CB,#FFA66D 40%,#F26B2C 78%);box-shadow:0 20px 44px -6px rgba(244,122,64,.75),inset -8px -10px 20px rgba(170,55,0,.3),inset 6px 8px 16px rgba(255,255,255,.55);display:flex;align-items:center;justify-content:center;opacity:0;animation:wob 1.6s ease-in-out infinite}
-#ball img{width:100px;height:100px;border-radius:50%}
-#ball::after{content:'';position:absolute;left:22px;top:14px;width:30px;height:18px;border-radius:50%;background:rgba(255,255,255,.75);transform:rotate(-35deg);filter:blur(2px)}
-
 /* qo'shimcha animatsiyalar */
 .liq::after{content:'';position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.65) 50%,transparent 70%);transform:translateX(-100%);animation:shine 2.8s ease-in-out 1.4s infinite}
 @keyframes shine{45%,100%{transform:translateX(100%)}}
@@ -91,6 +84,8 @@ table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}td,th{pa
 .day .ringrow{display:flex;align-items:center;gap:16px;margin-top:10px}.gauge{position:relative;width:132px;height:132px;flex:none}.gauge>div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .gauge svg{filter:drop-shadow(0 6px 8px rgba(244,122,64,.4))}#app.enter .arc{animation:arc .5s ease-out both}@keyframes arc{from{stroke-dasharray:0 400}}
 .day ul{list-style:none;margin:0;padding:0;flex:1;display:flex;flex-direction:column;gap:7px}.day li{display:flex;align-items:center;gap:8px;font-size:12px;background:var(--card);border-radius:14px;padding:7px 10px;box-shadow:inset 0 1px 0 var(--edge),0 4px 10px -6px rgba(70,66,90,.5)}.day li i{width:9px;height:9px;border-radius:50%}.day li b{margin-left:auto;font-size:14px}
+.cat{margin:8px 4px 0;font-size:13px;font-weight:600;color:var(--mu)}
+.grid.three{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.three .tile{min-height:96px;padding:12px 8px;align-items:center;text-align:center;justify-content:flex-start;gap:8px;font-size:11.5px;line-height:1.25;border-radius:20px}.three .tile b{font-weight:600}.three .orb{width:40px;height:40px}
 select.dd-src{display:none}
 .dd{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;font-weight:500;white-space:nowrap;overflow:hidden}
 .dd span{overflow:hidden;text-overflow:ellipsis}.dd svg{flex:none;transition:transform .3s}.dd[aria-expanded=true] svg{transform:rotate(180deg)}
@@ -105,7 +100,6 @@ select.dd-src{display:none}
 </style>
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="g"><feGaussianBlur in="SourceGraphic" stdDeviation="13"/><feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 26 -11"/></filter></svg>
 <main id="app"></main>
 <div id="nv"></div>
 <script>
@@ -223,9 +217,17 @@ function sum(){
 const score=s=>Math.round((Math.min(1,s.days/Math.max(1,new Date().getDate()*6/7))*50)-(s.late*2)+(s.all?s.done/s.all*30:30)+(s.test==null?20:s.test/5));
 const tile=([p,t,i,id])=>`<button class="card tile" data-a="go" data-p="${p}"${id?` data-id="${id}"`:''}><span class="orb">${ic(i)}</span><b>${t}</b></button>`;
 Object.assign(P,{
- more:()=>{const mods=Object.entries(MODS).filter(([k,c])=>boss()||!c.own).map(([k,c])=>['mod',c.t,c.i,k]);
-  const top=boss()?[['rating','Reyting','star'],['report','Hisobot (PDF)','chart'],['att','Davomat','cal'],['tasks','Topshiriqlar','task'],['reqs',"So'rovlar",'bell'],['loc','Joylashuv','pin'],['archive','Arxiv','archive']]:[['rating','Reytingim','star'],['history','Kunlik hisobim','chart'],['reqs',"So'rovlarim",'bell']];
-  return head("Bo'limlar")+`<div class="grid">${[...top,...mods,['profile','Profil','user']].map(tile).join('')}</div>`},
+ more:()=>{
+  const M=k=>['mod',MODS[k].t,MODS[k].i,k], ok=k=>boss()||!MODS[k].own;
+  const G=[
+   ['Hisobot',boss()?[['report','Hisobot (PDF)','chart'],['rating','Reyting','star']]:[['history','Kunlik hisobim','chart'],['rating','Reytingim','star']]],
+   ['Moliya',[M('pul'),...(ok('reja')?[M('reja')]:[]),M('kassa')]],
+   ['Ruxsat va so\'rovlar',[['reqs',boss()?"So'rovlar":"So'rovlarim",'bell'],M('almashish'),M('muammo'),M('quti')]],
+   ['Ish tartibi',[...(boss()?[['att','Davomat','cal'],['tasks','Topshiriqlar','task']]:[]),M('smena'),M('chek'),...(ok('takror')?[M('takror')]:[])]],
+   ['Ta\'lim va e\'lonlar',[M('elon'),M('dars'),M('hujjat')]],
+   ['Sozlamalar',[M('jihoz'),...(boss()?[['loc','Joylashuv','pin'],['archive','Arxiv','archive']]:[]),['profile','Profil','user']]]
+  ];
+  return head("Bo'limlar")+G.map(([name,a])=>`<h2 class="cat">${name}</h2><div class="grid three">${a.map(tile).join('')}</div>`).join('')},
  mod:()=>{const c=MODS[V.id];let list=X.items;
   if(V.id=='chek')return head(c.t,'more')+['Ochishda','Yopishda'].map(w=>`<h2>${w}</h2>`+(list.filter(x=>x.data.when==w).reverse().map(x=>{const by=(X.extra.marks||{})[x.id];return `<div class="card row"><div><b>${esc(x.title)}</b><small>${by?'✓ '+esc(by):'Bajarilmagan'}</small></div>${by?tag('Tayyor'):`<button class="pill" data-a="xmark" data-id="${x.id}">Bajardim</button>`}${boss()?`<button class="pill" data-a="xdel" data-id="${x.id}" aria-label="O'chirish">${X.sure==x.id?'?':'✕'}</button>`:''}</div>`}).join('')||"<small>Hali qo'shilmagan.</small>")).join('')+(boss()?c.form()+'<button class="btn" data-a="xadd">Qo\'shish</button>':'');
   const can=boss()||c.any;
@@ -294,23 +296,6 @@ function paint(anim){
  const fill=()=>document.querySelectorAll('.liq').forEach(e=>e.style.width=e.dataset.w+'%');
  if(anim){counters();requestAnimationFrame(()=>requestAnimationFrame(fill))}else{document.querySelectorAll('.liq,.bars i').forEach(e=>{e.style.transition='none';e.style.animation='none'});fill()}
 }
-/* suyuq kirish: kartalar -> tomchilar -> logotipli shar -> kartalar */
-async function liquid(){
- if(still())return render(true);
- render(false);
- const els=[...document.querySelectorAll('#app .card,#app .round,#app .pill,#app .logo,nav')].filter(e=>!e.parentElement.closest('.card,.pill'));
- const rects=els.map(e=>[e.getBoundingClientRect(),getComputedStyle(e).borderRadius]).filter(([r])=>r.top<innerHeight&&r.width);
- const fx=document.createElement('div');fx.id='fx';fx.setAttribute('aria-hidden','true');fx.innerHTML=`<div id="veil"></div><div id="goo">${rects.map(()=>'<i></i>').join('')}</div><div id="ball"><img src="${LOGO}" alt=""></div>`;document.body.append(fx);fx.onpointerdown=()=>fx.querySelectorAll('*').forEach(n=>n.getAnimations().forEach(a=>a.finish()));
- const cx=innerWidth/2,cy=innerHeight*.45,E='cubic-bezier(.65,0,.3,1)';
- const anims=[...fx.querySelectorAll('#goo i')].map((b,i)=>{const [r,rad]=rects[i];const big={left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',borderRadius:parseFloat(rad)?rad:'50%'};const dot={left:cx-44+'px',top:cy-44+'px',width:'88px',height:'88px',borderRadius:'44px'};
-  const low={...big,top:r.bottom+'px',height:'0px',borderRadius:'50% 50% 16px 16px / 40px 40px 16px 16px'},wave={...big,top:r.top+r.height*.4+'px',height:r.height*.6+'px',borderRadius:'38% 62% 18px 18px / 46px 22px 18px 18px'};
-  return b.animate([{...low,offset:0},{...wave,offset:.1},{...big,offset:.22},{...dot,offset:.46},{...dot,offset:.67},{...big,offset:.95},{...big,offset:1}],{duration:1200,delay:i*5,easing:E,fill:'both'})});
- fx.querySelector('#veil').animate([{opacity:0,offset:0},{opacity:0,offset:.2},{opacity:1,offset:.3},{opacity:1,offset:1}],{duration:1200,fill:'both'});
- fx.querySelector('#ball').animate([{opacity:0,transform:'scale(.6)',offset:0},{opacity:0,transform:'scale(.6)',offset:.4},{opacity:1,transform:'scale(1.08)',offset:.5},{opacity:1,transform:'scale(1)',offset:.64},{opacity:0,transform:'scale(.7)',offset:.73},{opacity:0,offset:1}],{duration:1200,fill:'both'});
- await Promise.race([Promise.all(anims.map(a=>a.finished)),new Promise(r=>setTimeout(r,1700))]);
- render(true);
- fx.animate([{opacity:1},{opacity:0}],{duration:180,fill:'forwards'}).finished.then(()=>fx.remove());setTimeout(()=>fx.remove(),400);
-}
 function theme(t){
  const apply=()=>{document.documentElement.classList.toggle('dark',t=='dark');store('ish-theme',t);render(false)};
  if(!document.startViewTransition||still())return apply();
@@ -375,7 +360,7 @@ async function refresh(){
 const val=id=>document.getElementById(id)?.value.trim()||'';
 const num=id=>Number(val(id).replace(/\D/g,''));
 const where=()=>new Promise(res=>{if(!navigator.geolocation)return res({});navigator.geolocation.getCurrentPosition(p=>res({lat:p.coords.latitude,lng:p.coords.longitude}),()=>res({}),{enableHighAccuracy:true,timeout:10000})});
-async function enter(){V.page='home';if(await api('load'))await liquid()}
+async function enter(){V.page='home';if(await api('load'))render(true)}
 async function act(d,b){
  const a=d.a;
  if(a=='go'){V.page=d.p;if(d.id)V.id=isNaN(d.id)?d.id:+d.id;X.ph='';V.sure=null;V.tip=false;X.items=[];X.extra={};X.sure=null;X.loading=true;render(true);scrollTo(0,0);splash(...center(b));refresh();return 'done'}
