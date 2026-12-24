@@ -474,7 +474,12 @@ $("#quick").addEventListener("click", (e) => { const b = e.target.closest("butto
 // qidiruv / skaner
 const qEl = $("#q");
 qEl.addEventListener("input", () => renderGrid(qEl.value));
+// × — qidiruvni tozalash (bo'sh bo'lsa ko'rinmaydi, CSS)
+const qClear = () => { qEl.value = ""; renderGrid(""); qEl.focus(); };
+$("#q-x").addEventListener("pointerdown", (e) => e.preventDefault());
+$("#q-x").addEventListener("click", qClear);
 qEl.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && qEl.value) { e.preventDefault(); return qClear(); }
   if (e.key !== "Enter") return;
   const v = qEl.value.trim(); if (!v) return;
   if (/^ZS\d{5}$/i.test(v)) { qEl.value = ""; renderGrid(""); return window.KP?.takeCart?.(v); }
@@ -916,9 +921,9 @@ function printArea() {
   fr = document.createElement("iframe"); fr.id = "print-frame"; fr.setAttribute("aria-hidden", "true");
   fr.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
   document.body.appendChild(fr);
-  const css = new URL("style.css", location.href).href;
+  const css = document.querySelector('link[href*="style.css"]')?.href || new URL("style.css", location.href).href;
   const T = S.settings?.receipt_template || {}; const lbl = area.classList.contains("lbl-mode") || area.classList.contains("doc-mode");
-  const fs = { s: 10, m: 11.5, l: 13 }[T.font || "m"];
+  const fs = { s: 11.5, m: 13, l: 14.5 }[T.font || "m"];
   const wcss = lbl ? "" : Number(T.width) === 58
     ? `@media print{@page{size:58mm auto;margin:0}#print-area{width:50mm!important;padding:1.5mm 2mm!important;font-size:${fs - 1}px!important}}`
     : `@media print{@page{size:80mm auto;margin:0}#print-area{width:72mm!important;font-size:${fs}px!important}}`;

@@ -781,6 +781,30 @@ async function qrData(text, cell = 3) {
   await loadScript(QR_URL);
   const q = window.qrcode(0, "M"); q.addData(text); q.make(); return q.createDataURL(cell, 0);
 }
+// 24.12: termal printer faqat qora/oq nuqta bosadi (203 dpi = 8 nuqta/mm). Rangli logo nuqta-nuqta bo'lib xiralashadi —
+// shuning uchun logo printerning o'z o'lchamida sof qoraga aylantiriladi, QR katakchasi esa butun nuqtaga teng bo'ladi.
+const BW = new Map();
+async function bwLogo(src, mm) {
+  const key = mm + "|" + src; if (BW.has(key)) return BW.get(key);
+  let out = src;
+  try {
+    const im = new Image(); im.src = src; await im.decode();
+    const w = Math.round(mm * 8), h = Math.max(1, Math.round((im.naturalHeight / im.naturalWidth) * w));
+    const cv = document.createElement("canvas"); cv.width = w; cv.height = h; const g = cv.getContext("2d");
+    g.fillStyle = "#fff"; g.fillRect(0, 0, w, h); g.imageSmoothingQuality = "high"; g.drawImage(im, 0, 0, w, h);
+    const d = g.getImageData(0, 0, w, h), a = d.data;
+    for (let i = 0; i < a.length; i += 4) { const v = 0.3 * a[i] + 0.59 * a[i + 1] + 0.11 * a[i + 2] < 205 ? 0 : 255; a[i] = a[i + 1] = a[i + 2] = v; a[i + 3] = 255; }
+    g.putImageData(d, 0, 0); out = cv.toDataURL("image/png");
+  } catch { /* rasm o'qilmasa — asl holicha */ }
+  if (BW.size > 6) BW.clear();
+  BW.set(key, out); return out;
+}
+async function qrThermal(text, many) {
+  await loadScript(QR_URL);
+  const q = window.qrcode(0, "M"); q.addData(text); q.make(); const n = q.getModuleCount();
+  const dots = Math.max(3, Math.min(6, Math.floor(((many ? 28 : 34) * 8) / n)));
+  return { img: q.createDataURL(dots, 0), mm: (n * dots) / 8 };
+}
 const rateUrl = (id, token) => new URL(`baho.html?r=${id}&t=${token}`, location.href).href;
 async function receiptHtml(t, c, id, pts, opt = {}) {
   const T = S.settings.receipt_template || {};
@@ -788,23 +812,25 @@ async function receiptHtml(t, c, id, pts, opt = {}) {
   const disc = Math.min(t.discount || 0, sub); const promo = t.promo_disc || 0;
   const total = sub - disc - promo; const date = new Date(opt.date || Date.now());
   const qrs = [];
-  if (T.rate_qr !== false && id && opt.token) qrs.push({ label: "Sotuvchini baholang", img: await qrData(rateUrl(id, opt.token)) });
-  for (const q of T.qr || []) if (q.url) qrs.push({ label: q.label, img: await qrData(q.url) });
+  if (T.rate_qr !== false && id && opt.token) qrs.push({ label: "Sotuvchini baholang", ...(await qrThermal(rateUrl(id, opt.token), (T.qr || []).some((q) => q.url))) });
+  for (const q of T.qr || []) if (q.url) qrs.push({ label: q.label, ...(await qrThermal(q.url, true)) });
   const war = t.items.filter((i) => i.warranty);
-  return `${T.bg ? `<img class="r-bg" src="${T.bg}" style="opacity:${Number(T.bg_opacity ?? 0.08)};width:${Number(T.bg_size) || 100}%">` : ""}
-    ${T.logo ? `<div class="r-c"><img class="r-logo" src="${T.logo}" style="width:${Number(T.logo_w) || 46}mm;max-width:100%;max-height:none;height:auto"></div>` : `<div class="r-c r-big">KIDDY TOYS</div>`}
-    <div class="r-c">${esc(S.filial?.name || "")}${S.filial?.phone ? " · " + esc(S.filial.phone) : ""}</div>
+  const lw = Math.min(Number(T.logo_w) || 46, Number(T.width) === 58 ? 46 : 64);
+  const logo = T.logo ? await bwLogo(T.logo, lw) : "";
+  return `${T.bg && T.bg_print === true ? `<img class="r-bg" src="${T.bg}" style="opacity:${Number(T.bg_opacity ?? 0.08)};width:${Number(T.bg_size) || 100}%">` : ""}
+    ${T.logo ? `<div class="r-c"><img class="r-logo" src="${logo}" style="width:${lw}mm;max-width:100%;max-height:none;height:auto"></div>` : `<div class="r-c r-big">KIDDY TOYS</div>`}
+    <div class="r-c r-shop">${esc(S.filial?.name || "")}${S.filial?.phone ? " · " + esc(S.filial.phone) : ""}</div>
     ${T.header ? `<div class="r-c r-pre">${esc(T.header)}</div>` : ""}
     ${opt.copy ? `<div class="r-c r-big">NUSXA</div>` : ""}
     ${S.training ? `<div class="r-c r-big">O'QUV — HAQIQIY CHEK EMAS</div>` : ""}
     <div class="r-c">Chek ${id ? "#" + id : "(offlayn)"} · ${date.toLocaleString("ru-RU")}</div>
     <div class="r-c">Kassir: ${esc(opt.cashier || S.me?.full_name || "")}</div>
     <div class="r-hr"></div>
-    ${t.items.map((i) => `<div>${esc(i.name)}</div><div class="r-row"><span>${i.qty} × ${fmt(i.price)}</span><span>${fmt(i.qty * i.price)}</span></div>${i.disc ? `<div class="r-row r-sm"><span>  chegirma</span><span>−${fmt(i.disc)}</span></div>` : ""}`).join("")}
+    ${t.items.map((i) => `<div class="r-name">${esc(i.name)}</div><div class="r-row"><span>${i.qty} × ${fmt(i.price)}</span><span>${fmt(i.qty * i.price)}</span></div>${i.disc ? `<div class="r-row r-sm"><span>  chegirma</span><span>−${fmt(i.disc)}</span></div>` : ""}`).join("")}
     <div class="r-hr"></div>
     ${disc ? `<div class="r-row"><span>Chegirma</span><span>−${fmt(disc)}</span></div>` : ""}
     ${promo ? `<div class="r-row"><span>Promo ${esc(t.promo?.code || "")}</span><span>−${fmt(promo)}</span></div>` : ""}
-    <div class="r-row r-big"><span>JAMI</span><span>${fmt(total)}</span></div>
+    <div class="r-row r-total"><span>JAMI</span><span>${fmt(total)}</span></div>
     ${(c.pays || []).map((p) => `<div class="r-row"><span>${esc(p.method === "avans" ? "Avans (bron)" : K.typeName(p.method))}${p.method === "usd" ? ` $${p.given}` : ""}</span><span>${fmt(p.amount_uzs)}</span></div>`).join("")}
     ${c.change ? `<div class="r-row"><span>Qaytim</span><span>${fmt(c.change)}</span></div>` : ""}
     ${t.customer ? `<div class="r-row"><span>${esc(t.customer.full_name)}</span><span>+${fmt(pts || 0)} ball</span></div>` : ""}
@@ -812,7 +838,7 @@ async function receiptHtml(t, c, id, pts, opt = {}) {
       return `<div class="r-row"><span>${esc(i.name.slice(0, 22))}</span><span>${d.toLocaleDateString("ru-RU")} gacha</span></div>`; }).join("")}` : ""}
     <div class="r-hr"></div>
     ${T.footer ? `<div class="r-c r-pre">${esc(T.footer)}</div>` : `<div class="r-c">Xaridingiz uchun rahmat!</div>`}
-    ${qrs.length ? `<div class="r-qrs">${qrs.map((q) => `<div><img src="${q.img}"><div>${esc(q.label || "")}</div></div>`).join("")}</div>` : ""}`;
+    ${qrs.length ? `<div class="r-qrs">${qrs.map((q) => `<div><img src="${q.img}" style="width:${q.mm}mm;height:${q.mm}mm"><div>${esc(q.label || "")}</div></div>`).join("")}</div>` : ""}`;
 }
 K.printReceipt = async (t, c, id, pts, opt = {}) => {
   const area = $("#print-area"); area.classList.remove("lbl-mode");
@@ -828,7 +854,7 @@ let TPL = null;
 K.adminHooks.shablon = () => {
   TPL = JSON.parse(JSON.stringify(S.settings.receipt_template || {}));
   const f = $("#tp-form");
-  f.header.value = TPL.header || ""; f.footer.value = TPL.footer || ""; f.rate_qr.checked = TPL.rate_qr !== false;
+  f.header.value = TPL.header || ""; f.footer.value = TPL.footer || ""; f.rate_qr.checked = TPL.rate_qr !== false; f.bg_print.checked = TPL.bg_print === true;
   f.bg_opacity.value = TPL.bg_opacity ?? 0.08; TPL.qr ||= [];
   f.width.value = String(TPL.width || 80); f.font.value = TPL.font || "m";
   f.logo_w.value = TPL.logo_w || 46; f.bg_size.value = TPL.bg_size || 100;
@@ -853,7 +879,7 @@ async function tplPreview() {
 $("#tp-form").addEventListener("input", (e) => {
   const f = $("#tp-form"); const k = e.target.dataset;
   if (k.ql) TPL.qr[k.ql].label = e.target.value; else if (k.qu) TPL.qr[k.qu].url = e.target.value;
-  else { TPL.header = f.header.value; TPL.footer = f.footer.value; TPL.rate_qr = f.rate_qr.checked; TPL.bg_opacity = Number(f.bg_opacity.value); TPL.logo_w = Number(f.logo_w.value); TPL.bg_size = Number(f.bg_size.value);
+  else { TPL.header = f.header.value; TPL.footer = f.footer.value; TPL.rate_qr = f.rate_qr.checked; TPL.bg_print = f.bg_print.checked; TPL.bg_opacity = Number(f.bg_opacity.value); TPL.logo_w = Number(f.logo_w.value); TPL.bg_size = Number(f.bg_size.value);
     $("#tp-logo-wv").textContent = TPL.logo_w + " mm"; $("#tp-bg-sv").textContent = TPL.bg_size + "%"; TPL.width = Number(f.width.value); TPL.font = f.font.value; }
   clearTimeout(tplPreview.t); tplPreview.t = setTimeout(tplPreview, 300);
 });

@@ -838,3 +838,25 @@ body.resizing{cursor:col-resize;user-select:none}
   .ci .sum{grid-column:2/4;grid-row:2;width:auto;flex-direction:row;align-items:center;justify-content:flex-end;gap:6px}
   .cart-actions .btn svg{display:none}
 }
+
+/* ===== 24.12: chek — termal printer uchun qalin va sof qora ===== */
+#print-area:not(.lbl-mode):not(.doc-mode),.rcpt-prev{font-family:Arial,Helvetica,sans-serif!important;font-weight:700;line-height:1.32;color:#000!important;font-variant-numeric:tabular-nums;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#print-area:not(.lbl-mode):not(.doc-mode) .r-hr,.rcpt-prev .r-hr{border-top:2px dashed #000;margin:7px 0}
+#print-area .r-row>span:last-child,.rcpt-prev .r-row>span:last-child{white-space:nowrap}
+#print-area .r-shop,.rcpt-prev .r-shop{font-size:1.12em;margin:4px 0 2px}
+#print-area .r-name,.rcpt-prev .r-name{margin-top:3px;overflow-wrap:anywhere}
+#print-area .r-big,.rcpt-prev .r-big{font-size:1.25em;font-weight:900}
+#print-area .r-total,.rcpt-prev .r-total{font-size:1.6em;font-weight:900;line-height:1.25;margin-bottom:3px}
+.r-logo,.r-qrs img{image-rendering:pixelated}
+.r-qrs{gap:10px;font-size:1em;margin-top:9px}
+.r-qrs img{display:block;margin:0 auto 4px}
+.rcpt-prev{font-size:13px}.rcpt-prev[data-w="58"]{font-size:12px}.rcpt-prev[data-f="s"]{font-size:11.5px}.rcpt-prev[data-f="l"]{font-size:14.5px}
+
+/* qidiruvni tozalash × */
+.q-x{position:absolute;right:10px;top:50%;margin-top:-18px;width:36px;height:36px;border:0;border-radius:10px;background:#E9ECF7;color:var(--ink);display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:1}
+.q-x:hover{background:#FDE4E4;color:#B91C1C}
+.q-x svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
+#q:placeholder-shown~.q-x{display:none}
+#q:not(:placeholder-shown)~.cam-btn{right:54px}
+#q:not(:placeholder-shown){padding-right:112px}
+@media (pointer:coarse){#q:not(:placeholder-shown){padding-right:172px}}

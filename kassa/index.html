@@ -10,7 +10,7 @@
 <title>Kiddy POS — Kassa</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=202612242140">
+<link rel="stylesheet" href="style.css?v=202612242205">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#232848">
 <link rel="apple-touch-icon" href="img/k192.png">
@@ -109,6 +109,7 @@
         <div class="search">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
           <input id="q" placeholder="Tovar nomi yoki shtrix-kod…" autocomplete="off">
+          <button type="button" id="q-x" class="q-x" aria-label="Qidiruvni tozalash" title="Tozalash (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
         </div>
       </div>
       <div class="pills">
@@ -472,6 +473,7 @@
             <div class="row gap"><img id="tp-bg" alt="" style="max-height:60px"><button type="button" class="btn link" id="tp-bg-x">olib tashlash</button></div>
             <label><span>Fon o'lchami <b class="rng-v" id="tp-bg-sv"></b></span><input type="range" name="bg_size" min="30" max="100" step="5"></label>
             <label>Fon xiraligi<input type="range" name="bg_opacity" min="0.03" max="0.3" step="0.01"></label>
+            <label class="row gap small"><input type="checkbox" name="bg_print"> Fonni qog'ozga chop etish (termal printerda yozuvlarni xiralashtiradi)</label>
             <label>Yuqoridagi matn<textarea name="header" rows="2"></textarea></label>
             <label>Pastdagi matn<textarea name="footer" rows="3"></textarea></label>
             <label class="row gap small"><input type="checkbox" name="rate_qr"> Sotuvchini baholash QR-kodi</label>
@@ -563,8 +565,8 @@
 <div id="print-area"></div>
 <div id="label-area"></div>
 
-<script type="module" src="app.js?v=202612241900"></script>
-<script type="module" src="app2.js?v=202612241900"></script>
+<script type="module" src="app.js?v=202612242205"></script>
+<script type="module" src="app2.js?v=202612242205"></script>
 <script>
   // internetsiz ishlash: sahifa fayllarini kompyuterda saqlash
   if ("serviceWorker" in navigator && location.protocol === "https:") addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
