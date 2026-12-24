@@ -106,6 +106,8 @@ table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}td,th{pa
 #chatlist>*{flex:none}
 .qr{background:#fff;border-radius:18px;width:220px;margin:12px auto;padding:6px}.qr svg{display:block;width:100%;height:auto}
 #scan{position:fixed;inset:0;z-index:40;background:#111;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:20px}#scan video{width:100%;max-height:65vh;object-fit:cover;border-radius:22px}
+.nb{position:absolute;top:-3px;right:-3px;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:#E5352B;color:#fff;font:600 11px/19px system-ui,sans-serif;font-style:normal;text-align:center;box-shadow:0 0 0 2px #fff;pointer-events:none;z-index:2}
+.card>.nb{top:8px;right:8px}
 select.dd-src{display:none}
 .dd{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;font-weight:500;white-space:nowrap;overflow:hidden}
 .dd span{overflow:hidden;text-overflow:ellipsis}.dd svg{flex:none;transition:transform .3s}.dd[aria-expanded=true] svg{transform:rotate(180deg)}
@@ -146,7 +148,7 @@ let OK=false, S=null, Y=Array(12).fill(0), V={page:'home',id:null,note:'',setup:
 /* ---------- namuna rejimi: serversiz ishlaydi ---------- */
 
 async function rpc(fn,body){
- if(DEMO)return fn=='ish_x'?demoX(body):fn=='ish_y'?demoY(body):fn=='ish_z'?demoZ(body):fn=='ish_w'?demoW(body):fn=='ish_p'?demoP(body):demo(fn,body);
+ if(DEMO)return fn=='ish_x'?demoX(body):fn=='ish_y'?demoY(body):fn=='ish_z'?demoZ(body):fn=='ish_w'?demoW(body):fn=='ish_p'?demoP(body):fn=='ish_n'?demoN():demo(fn,body);
  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),12000);
  const r=await fetch(URL_+fn,{signal:ac.signal,method:'POST',headers:{apikey:ANON,'Content-Type':'application/json'},body:JSON.stringify(body)}).finally(()=>clearTimeout(tm));
  if(!r.ok)throw new Error(r.status);return r.json();
@@ -618,6 +620,41 @@ function demoP(b){const a=b.p_action,p=b.p||{},bs=b.p_token=='boss',at=new Date(
  if(a=='give'){const r=find();r.status='berildi';r.by='Rahbar';D.pays.unshift({emp:r.emp,type:r.type,sum:r.sum,d:at.slice(0,5)});return {ok:true,name:r.name,sum:r.sum}}
  if(a=='list')return {kassir:false,list:structuredClone(PD.filter(r=>bs||r.emp==1).map(r=>({...r,mine:!bs&&r.emp==1,code:!bs&&r.status=='tasdiqlandi'?r.code:null})))};
  return {ok:true}}
+/* ---------- qizil sanoqlar ---------- */
+let NT={},NBUSY=false;
+const seenKey=k=>'ish-seen-'+k+'-'+(S?.me.id||0);
+const seen=k=>store(seenKey(k));
+function badge(el,n){if(!el)return;let b=el.querySelector(':scope>.nb');if(!n){b?.remove();return}
+ if(!b){b=document.createElement('i');b.className='nb';if(getComputedStyle(el).position=='static')el.style.position='relative';el.append(b)}
+ const t=n>99?'99+':String(n);if(b.textContent!=t)b.textContent=t}
+function badges(){
+ if(!S){return}const q=s=>document.querySelector(s),c=k=>NT[k]||0,tasks=S.me.boss?0:c('tasks');
+ badge(q('#nv [aria-label=Chat]'),V.page=='chat'?0:c('chat'));
+ badge(q('#nv [aria-label=Vazifa]'),tasks);
+ badge(q("#nv [aria-label=\"Bo'limlar\"]"),c('reqs')+c('money')+c('elon'));
+ badge(q("#app .top [aria-label=\"So'rovlar\"]"),c('reqs'));
+ badge(q('#app .tile[data-p=reqs]'),c('reqs'));
+ badge(q('#app [data-p=money]'),c('money'));
+ badge(q('#app [data-id=elon]'),c('elon'));
+ badge(q('#app .tile[data-p=tasks]'),tasks);
+}
+async function ncount(){
+ if(!token||!S||NBUSY||document.hidden)return;NBUSY=true;
+ try{const page=V.page,isE=page=='mod'&&V.id=='elon';
+  const d=await rpc('ish_n',{p_token:token,p:{chat:seen('chat'),elon:seen('elon'),reqs:seen('reqs')}});
+  if(d&&!d.error&&d.now){
+   for(const [k,on] of [['chat',page=='chat'],['elon',isE],['reqs',page=='reqs']])if(on||!seen(k)){store(seenKey(k),d.now);if(on&&(k!='reqs'||!(S.me.boss||S.me.lvl)))d[k]=0}
+   NT=d;badges();
+   const all=['chat','elon','reqs','money'].reduce((s,k)=>s+(NT[k]||0),0)+(S.me.boss?0:NT.tasks||0);
+   all?navigator.setAppBadge?.(all)?.catch(()=>{}):navigator.clearAppBadge?.()?.catch(()=>{});
+  }
+ }catch(_){}finally{NBUSY=false}
+}
+const nRender=render;render=anim=>{const at=S?V.page+V.id:'',moved=NPAGE!=at;NPAGE=at;nRender(anim);badges();if(moved||Date.now()-NAT>3000){NAT=Date.now();setTimeout(ncount,200)}};
+let NPAGE='',NAT=0;
+setInterval(ncount,12000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)ncount()});
+function demoN(){const c=s=>PD.filter(r=>r.status==s).length;return {now:new Date().toISOString(),chat:V.page=='chat'?0:2,elon:1,reqs:S.reqs.filter(r=>r.s=='yangi').length,money:c('soraldi')+c('tasdiqlandi'),tasks:S.tasks.filter(t=>!t.done).length}}
 
 /* ---------- chizish va animatsiya ---------- */
 const still=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
