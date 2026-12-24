@@ -435,7 +435,8 @@ document.addEventListener('change',e=>{const el=e.target;
  if(el.id=='rb'){X.rep.br=+el.value;render(false)}
 });
 /* ---------- ishlab topilgan oylik, o'tgan kunni belgilash, oy qulfi, Telegram ---------- */
-X.asof=new Date().toLocaleDateString('en-CA');
+const nowDay=()=>new Date().toLocaleDateString('en-CA');
+X.asof=nowDay();X.pick='';
 const dm=d=>d.slice(8)+'.'+d.slice(5,7);
 async function wapi(action,p={}){
  const d=await rpc('ish_w',{p_token:token,p_action:action,p});
@@ -467,7 +468,7 @@ const wMonths=P.months;P.months=()=>{const l=X.extra.locks||[],now=new Date().to
 P.tg=()=>{const t=X.extra.tg;return head('Telegram hisobot','more')+(!t?'<small>Yuklanmoqda...</small>':`<div class="card form"><small>1. Telegramda @BotFather → /newbot → tokenni nusxalang.<br>2. Botni hisobot guruhiga qo'shing.<br>3. Guruh ID sini yozing (odatda -100 bilan boshlanadi).</small>${inp('w_tk','Bot tokeni',`type="password" autocomplete="off" placeholder="${t.has?'Saqlangan (o\'zgartirmasangiz bo\'sh qoldiring)':''}"`)}${inp('w_ch','Guruh ID',`value="${esc(t.chat)}"`)}${inp('w_at','Har kuni soat nechada',`type="time" value="${t.at}"`)}<label>Avtomatik yuborish<select id="w_on">${opts([['1','Yoqilgan'],['0',"O'chirilgan"]],t.on?'1':'0')}</select></label><button class="btn" data-a="wtg">Saqlash</button><button class="btn alt" data-a="wtgsend">Hozir sinab yuborish</button>${t.status?`<small>Oxirgi yuborish: ${t.status==200?'✓ yetib bordi':'xato (kod '+t.status+')'}</small>`:''}</div>`)};
 const wMore=P.more;P.more=()=>boss()?wMore().replace(/(<h2 class="cat">Sozlamalar<\/h2><div class="grid three">)/,(s)=>s+tile(['tg','Telegram','bell'])):wMore();
 const wLoad=zload;zload=async(page,e)=>{await wLoad(page,e);
- if(['emp','home','mine','pay'].includes(page)){await zsched();if(page=='emp')X.off=[...sch(V.id).off];e.m=await loadMonth(X.asof)}
+ if(['emp','home','mine','pay'].includes(page)){await zsched();if(page=='emp')X.off=[...sch(V.id).off];X.asof=X.pick||nowDay();e.m=await loadMonth(X.asof)}
  if(page=='report'&&X.rep.mode=='day')e.rep=await zapi('report',{from:X.rep.date.slice(0,7)+'-01',to:X.rep.date});
  if(page=='months')e.locks=((await wapi('locks'))||{}).locks;
  if(page=='tg')e.tg=((await wapi('tgget'))||{}).tg;
@@ -479,7 +480,7 @@ async function wact(d){
  if(a=='wunlock'){if(await wapi('unlock',{m:d.m})){await xload();OK=true}return}
  if(a=='wtg'||a=='wtgsend'){const r=await wapi(a=='wtg'?'tgsave':'tgsend',{token:val('w_tk'),chat:val('w_ch'),at:val('w_at'),on:val('w_on')=='1'});if(r){if(a=='wtg'){OK=true}else V.note="Yuborildi. Guruhni tekshiring.";await new Promise(s=>setTimeout(s,a=='wtg'?0:2500));await xload();return 'clear'}return}
 }
-document.addEventListener('change',e=>{if(e.target.id=='wd'&&e.target.value){X.asof=e.target.value;X.extra.m=null;render(false);refresh()}});
+document.addEventListener('change',e=>{if(e.target.id=='wd'&&e.target.value){X.pick=e.target.value==nowDay()?'':e.target.value;X.asof=e.target.value;X.extra.m=null;render(false);refresh()}});
 const WDEMO={locks:[],tg:{has:false,chat:'',at:'20:00',on:false,status:null}};
 function demoW(b){const a=b.p_action,p=b.p||{},now=new Date().toLocaleDateString('en-CA').slice(0,7);
  if(a=='locks')return {locks:[...WDEMO.locks]};
@@ -488,6 +489,11 @@ function demoW(b){const a=b.p_action,p=b.p||{},now=new Date().toLocaleDateString
  if(a=='tgsave')Object.assign(WDEMO.tg,{chat:p.chat,at:p.at,on:p.on,has:WDEMO.tg.has||!!p.token});
  if(a.startsWith('tg'))return {tg:{...WDEMO.tg}};
  return {ok:true}}
+/* ilova ochiq qolib sana o'zgarsa, hisobni yangilaydi */
+let DAY=nowDay();
+const newDay=()=>{if(nowDay()==DAY||!token||!S||busy)return;DAY=nowDay();X.pick='';X.extra={};if(X.rep.mode=='day'||X.rep.date.slice(0,7)!=DAY.slice(0,7))X.rep.date=DAY;render(false);refresh()};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)newDay()});
+setInterval(newDay,60000);
 /* ---------- lavozim ruxsatlari, internetsiz ko'rish, bildirishnoma ---------- */
 const lvl=()=>S.me.boss?3:(S.me.lvl||0);
 function permList(role,mgr){
