@@ -76,7 +76,7 @@ async function fetchAll(table, cols, filter) {
 // ---------------- kirish ----------------
 async function boot() {
   const url = new URL(location.href);
-  if (url.searchParams.get("kassa")) localStorage.setItem("kp_register", url.searchParams.get("kassa"));
+  const uk = Number(url.searchParams.get("kassa")); if (Number.isInteger(uk) && uk > 0) localStorage.setItem("kp_register", uk);
   let data = null;
   try { ({ data } = await sb.auth.getSession()); } catch { /* internet yo'q */ }
   if (!data?.session) return !navigator.onLine && localStorage.getItem("kp-kassa-auth") ? offlineBoot() : showLogin();
@@ -171,6 +171,7 @@ async function offlineBoot() {
   if (!uid || !snap || snap.uid !== uid) return showLogin("Internet yo'q. Bu kompyuterda avval internet bor paytda bir marta kirish kerak.");
   if (!snap.shift) return showLogin("Internet yo'q va ochiq smena yo'q. Smenani internet bor paytda oching.");
   S.me = snap.me; S.filial = snap.fil; S.staff = snap.staff || []; S.payTypes = snap.pt || JSON.parse(localStorage.getItem("kp_pay_types") || "[]");
+  if (snap.shift.register_no !== register()) return showLogin(`Internet yo'q. Bu kompyuterda ${register()}-kassa smenasi ochilmagan. Smenani internet bor paytda oching.`);
   Object.assign(S.settings, snap.settings || {}); S.shift = snap.shift; S.offlineBoot = true;
   await startApp();
   toast("Internetsiz rejim: sotuvlar navbatga yoziladi va internet qaytganda o'zi yuboriladi");
@@ -207,10 +208,17 @@ async function afterLogin() {
 
   if (can("omborchi") && !TRAINING) { startApp(); goPage("kirim"); return; }
   if (can("sotuvchi")) { startApp(); goPage("zal"); return; }
-  const { data: sh } = await sb.from("shifts").select("*").eq("cashier_id", me.user_id).is("closed_at", null).maybeSingle();
+  // Smena SHU KOMPYUTERNING kassa raqami bo'yicha olinadi: 1-kassada smenasi ochiq xodim 2-kassada kirsa, 2-kassa uchun alohida smena ochadi
+  // (aks holda 2-kassa puli iBox'da 1-kassaga tushib qolardi)
+  const { data: open, error: shErr } = await sb.from("shifts").select("*").eq("cashier_id", me.user_id).eq("filial_id", fil.id).is("closed_at", null).order("id");
+  if (shErr) { if (isNetErr(shErr)) return offlineBoot(); return showLogin("Smenani o'qib bo'lmadi: " + errText(shErr)); }
+  const sh = (open || []).find((x) => x.register_no === register()), other = (open || []).filter((x) => x.register_no !== register());
   if (TRAINING) { S.shift = { id: -1, training: true, filial_id: fil.id, register_no: register(), cashier_id: me.user_id, opened_at: new Date().toISOString(), opening_cash: 0, usd_rate: sh?.usd_rate ?? null }; startApp(); return; }
   if (sh) { S.shift = sh; startApp(); return; }
   $("#open-who").textContent = `${me.full_name} · ${fil.name}`;
+  $("#open-form").register.max = Math.max(1, fil.registers || 1);
+  $("#open-other").hidden = !other.length;
+  $("#open-other").textContent = other.length ? `Sizda ${other.map((x) => x.register_no + "-kassa").join(", ")} smenasi ham ochiq. Bu kompyuter ${register()}-kassa, uning smenasi alohida ochiladi.` : "";
   $("#open-form").register.value = register();
   show("v-open");
 }
@@ -295,6 +303,21 @@ function goPage(p) {
   window.KP?.pageHooks?.[p]?.();
 }
 
+// Kompyuterni boshqa kassaga o'tkazish
+$("#pill-filial").onclick = async () => {
+  const n = Math.max(1, S.filial?.registers || 1), cur = S.shift?.register_no ?? register();
+  if (TRAINING || n < 2) return;
+  if (!navigator.onLine) return toast("Kassani almashtirish uchun internet kerak", true);
+  if (queue().length) return toast("Avval navbatdagi cheklar yuborilsin", true);
+  let to = cur;
+  const ok = await modal({ title: "Bu kompyuter qaysi kassa?", ok: "Saqlash",
+    body: `<label>Kassa<select name="reg">${Array.from({ length: n }, (_, i) => `<option value="${i + 1}" ${i + 1 === cur ? "selected" : ""}>${i + 1}-kassa</option>`).join("")}</select></label>
+      <p class="muted small">Sotuv, qaytarish, kirim va xarajatlar iBox'da shu kassaga yoziladi.</p>`,
+    onOk: async (f) => { to = Number(f.reg.value); } });
+  if (!ok || to === cur) return;
+  localStorage.setItem("kp_register", to);
+  const u = new URL(location.href); u.searchParams.set("kassa", to); location.href = u.href;
+};
 function renderPills() {
   $("#pill-filial").textContent = `${S.filial.name} · Kassa ${S.shift?.register_no ?? register()}`;
   $("#pill-cashier").textContent = S.me.full_name;

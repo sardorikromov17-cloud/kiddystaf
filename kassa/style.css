@@ -885,3 +885,6 @@ body.resizing{cursor:col-resize;user-select:none}
 /* qaytarishda pulni bo'lish */
 .qt-split{margin:10px 0}.qt-sp{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px 14px;margin-bottom:8px}
 .qt-sp input{min-width:0;flex:1}#qt-spleft{font-weight:600}#qt-spleft.ok{color:#15803D}#qt-spleft.bad{color:#B91C1C}
+
+.open-other{background:var(--warn-bg,#FFF4DC);color:#7A4B00;border-radius:10px;padding:10px 12px;margin:0 0 12px;font-size:14px;line-height:1.4}
+.pill-reg{font:inherit;font-weight:600;cursor:pointer}

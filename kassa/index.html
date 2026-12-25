@@ -10,7 +10,7 @@
 <title>Kiddy POS — Kassa</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=202612242325">
+<link rel="stylesheet" href="style.css?v=202612251710">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#232848">
 <link rel="apple-touch-icon" href="img/k192.png">
@@ -67,6 +67,7 @@
   <form id="open-form" method="post" action="#" class="card login">
     <h1>Smenani ochish</h1>
     <p class="muted" id="open-who"></p>
+    <p class="open-other" id="open-other" hidden></p>
     <label>Kassa raqami<input name="register" type="number" min="1" required></label>
     <label>Kassadagi naqd (so'm)<input name="cash" type="number" min="0" step="1000" value="0" required></label>
     <label>Dollar kursi (1 USD = … so'm)<input name="rate" type="number" min="0" step="10"></label>
@@ -113,7 +114,7 @@
         </div>
       </div>
       <div class="pills">
-        <span class="pill" id="pill-filial"></span>
+        <button type="button" class="pill pill-reg" id="pill-filial" title="Kassani almashtirish"></button>
         <span class="pill" id="pill-net"></span>
         <span class="pill" id="pill-cashier" hidden></span>
         <button class="pill rate" id="pill-rate" title="Kursni o'zgartirish"></button>
@@ -565,13 +566,13 @@
 <div id="print-area"></div>
 <div id="label-area"></div>
 
-<script type="module" src="app.js?v=202612242325"></script>
-<script type="module" src="app2.js?v=202612242325"></script>
+<script type="module" src="app.js?v=202612251710"></script>
+<script type="module" src="app2.js?v=202612251710"></script>
 <script>
   // internetsiz ishlash: sahifa fayllarini kompyuterda saqlash
   if ("serviceWorker" in navigator && location.protocol === "https:") addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 </script>
-<script defer src="anim.js?v=202612242325"></script>
-<script type="module" src="app3.js?v=202612242325"></script>
+<script defer src="anim.js?v=202612251710"></script>
+<script type="module" src="app3.js?v=202612251710"></script>
 </body>
 </html>
