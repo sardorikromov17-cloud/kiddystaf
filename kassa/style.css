@@ -888,3 +888,5 @@ body.resizing{cursor:col-resize;user-select:none}
 
 .open-other{background:var(--warn-bg,#FFF4DC);color:#7A4B00;border-radius:10px;padding:10px 12px;margin:0 0 12px;font-size:14px;line-height:1.4}
 .pill-reg{font:inherit;font-weight:600;cursor:pointer}
+.ask-print{text-align:center;font-size:16px;padding:4px 0}.ask-ch{font-size:24px;margin-top:8px}
+.mdl:has(.ask-print) .mdl-a{display:grid;grid-template-columns:1fr 1fr;gap:12px}.mdl:has(.ask-print) .mdl-a .btn{min-height:64px;font-size:22px;justify-content:center}

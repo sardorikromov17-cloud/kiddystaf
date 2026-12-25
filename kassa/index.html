@@ -10,7 +10,7 @@
 <title>Kiddy POS — Kassa</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=202612251710">
+<link rel="stylesheet" href="style.css?v=202612252040">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#232848">
 <link rel="apple-touch-icon" href="img/k192.png">
@@ -543,7 +543,6 @@
     <div class="change">Qaytim: <b id="pay-change">0</b> so'm</div>
     <p class="err" id="pay-err"></p>
     <div class="row gap end">
-      <label class="row gap small"><input type="checkbox" id="pay-print" checked> Chek chop etish</label>
       <button class="btn primary big" value="ok" id="pay-ok">Yakunlash</button>
     </div>
   </form>
@@ -566,13 +565,13 @@
 <div id="print-area"></div>
 <div id="label-area"></div>
 
-<script type="module" src="app.js?v=202612251710"></script>
-<script type="module" src="app2.js?v=202612251710"></script>
+<script type="module" src="app.js?v=202612252040"></script>
+<script type="module" src="app2.js?v=202612252040"></script>
 <script>
   // internetsiz ishlash: sahifa fayllarini kompyuterda saqlash
   if ("serviceWorker" in navigator && location.protocol === "https:") addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 </script>
-<script defer src="anim.js?v=202612251710"></script>
-<script type="module" src="app3.js?v=202612251710"></script>
+<script defer src="anim.js?v=202612252040"></script>
+<script type="module" src="app3.js?v=202612252040"></script>
 </body>
 </html>

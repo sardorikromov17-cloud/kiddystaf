@@ -907,9 +907,18 @@ pf.addEventListener("submit", async (e) => {
 function finishSale(t, c, id, pts, token) {
   dlg.close();
   if (!TRAINING) for (const it of t.items) { const p = S.products.get(it.product_id); if (p) p.qty -= it.qty; }
-  if ($("#pay-print").checked) printReceipt(t, c, id, pts, { token });
   closeTab(); renderGrid(qEl.value); qEl.focus();
   toast((TRAINING ? "O'quv: " : "") + (c.change ? `Sotildi. Qaytim: ${fmt(c.change)} so'm` : "Sotildi") + (TRAINING ? " (bazaga yozilmadi)" : ""));
+  askPrint(c.change, id).then((yes) => { if (yes) printReceipt(t, c, id, pts, { token }); qEl.focus(); });
+}
+// Yagona savol: «Chek chiqsinmi?». Ha — darrov chop etiladi, Yo'q — kassaga qaytadi (sotuv allaqachon yozilgan)
+function askPrint(change, id, what = "Sotildi") {
+  const t0 = Date.now();
+  return modal({ title: "Chek chiqsinmi?", ok: "Ha", cancel: "Yo'q",
+    body: `<div class="ask-print"><div class="muted">${what}${id ? " · chek #" + id : ""}</div>${change ? `<div class="ask-ch">Qaytim: <b>${fmt(change)}</b> so'm</div>` : ""}</div>`,
+    onOpen: () => setTimeout(() => $("#mdl-ok").focus(), 40),
+    onOk: () => Date.now() - t0 > 350, // to'lovdagi Enter bosilib qolsa savol o'z-o'zidan tasdiqlanmasin
+  }).then((v) => !!v);
 }
 
 // offline navbat
@@ -957,7 +966,9 @@ function printArea() {
     <body><div id="print-area" class="${area.className}">${area.innerHTML}</div></body></html>`);
   d.close();
   let done = false;
-  const go = () => { if (done) return; done = true; try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { NATIVE_PRINT.call(window); } };
+  const go = () => { if (done) return; done = true; try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { NATIVE_PRINT.call(window); }
+    // fokus iframe'da qolib ketmasin: keyingi skaner to'g'ri qidiruvga tushsin
+    if (document.activeElement === fr) { fr.blur(); window.focus(); if (!$("#p-kassa").hidden && !document.querySelector("dialog[open]")) qEl.focus(); } };
   fr.onload = () => setTimeout(go, 150);
   setTimeout(go, 1500);
 }
@@ -1275,7 +1286,7 @@ async function openDebt(c) {
     <label>Izoh<input name="note"></label>
     <div class="change">Qaytim: <b id="debt-change">0</b> so'm</div>
     <p class="err" id="debt-err"></p>
-    <div class="row end gap"><label class="row gap small"><input type="checkbox" id="debt-print" checked> Kvitansiya chop etish</label><button class="btn primary big">To'lovni qabul qilish</button></div>
+    <div class="row end gap"><button class="btn primary big">To'lovni qabul qilish</button></div>
   </form>`);
   const f = $("#debt-form");
   const upd = () => {
@@ -1297,9 +1308,9 @@ async function openDebt(c) {
     if (error) return ($("#debt-err").textContent = errText(error));
     d2.close();
     if (cur().customer?.id === c.id) { cur().customer.debt = data.debt_left; saveTabs(); renderCart(); }
-    if ($("#debt-print").checked) printSlip("QARZ TO'LOVI", [[c.full_name, ""], ["To'landi (" + typeName(m) + ")", fmt(amt)], ...(pay.change_uzs ? [["Qaytim", fmt(pay.change_uzs)]] : []), ["Qolgan qarz", fmt(data.debt_left)]]);
     toast(`Qabul qilindi: ${fmt(amt)}. Qolgan qarz: ${fmt(data.debt_left)}`);
     if (!$("#p-admin").hidden) loadDebtors();
+    if (await askPrint(pay.change_uzs, null, "Qarz to'lovi qabul qilindi")) printSlip("QARZ TO'LOVI", [[c.full_name, ""], ["To'landi (" + typeName(m) + ")", fmt(amt)], ...(pay.change_uzs ? [["Qaytim", fmt(pay.change_uzs)]] : []), ["Qolgan qarz", fmt(data.debt_left)]]);
   };
 }
 function printSlip(title, rows) {
