@@ -540,6 +540,7 @@ document.addEventListener('change',e=>{if(e.target.id=='wd'&&e.target.value){X.p
 const WDEMO={locks:[],tg:{has:false,chat:'',at:'20:00',on:false,status:null}};
 function demoW(b){const a=b.p_action,p=b.p||{},now=new Date().toLocaleDateString('en-CA').slice(0,7);
  if(a=='locks')return {locks:[...WDEMO.locks]};
+ if(a=='attlog')return {log:[...DLOG]};
  if(a=='lock')WDEMO.locks=[now];
  if(a=='unlock')WDEMO.locks=WDEMO.locks.filter(m=>m!=p.m);
  if(a=='tgsave')Object.assign(WDEMO.tg,{chat:p.chat,at:p.at,on:p.on,has:WDEMO.tg.has||!!p.token});
@@ -932,8 +933,20 @@ document.addEventListener('click',async ev=>{
 document.addEventListener('keydown',e=>{if(e.key=='Escape')edClose()});
 /* namoyish rejimi */
 const DOV={};
-function demoEdit(a,p){const today=nowDay(),k=p.id+'|'+p.day;DOV[k]=a=='setatt'?{in:p.in,out:p.out||null}:null;if(p.day==today){if(DOV[k])D.att[p.id]={...DOV[k]};else delete D.att[p.id]}}
+function demoEdit(a,p){const today=nowDay(),k=p.id+'|'+p.day,old=DOV[k]||(p.day==today?D.att[p.id]:null);
+ DLOG.unshift({name:(D.emps.find(e=>e.id==p.id)||{}).name,d:p.day,oi:old?.in,oo:old?.out,ni:a=='setatt'?p.in:null,no:p.out,by:'Rahbar',at:dm(today)+' '+new Date().toTimeString().slice(0,5)});DOV[k]=a=='setatt'?{in:p.in,out:p.out||null}:null;if(p.day==today){if(DOV[k])D.att[p.id]={...DOV[k]};else delete D.att[p.id]}}
 function demoRows(rows,from,to){const m=new Map(rows.map(r=>[r.emp+'|'+r.d,r]));for(const k in DOV){const [id,d]=k.split('|');if(d<from||d>to)continue;if(DOV[k])m.set(k,{emp:+id,d,...DOV[k]});else m.delete(k)}return [...m.values()].sort((a,b)=>a.d<b.d?-1:1)}
+/* ---------- tahrirlar tarixi va eslatmani yoqish ---------- */
+P.attlog=()=>{const l=X.extra.alog,v=(i,o)=>i?i+' – '+(o||'—'):'yozuv yo\'q';
+ return head('Tahrirlar tarixi','more')+(!l?'<small>Yuklanmoqda...</small>':l.map(x=>`<div class="card"><div class="top"><b>${esc(x.name)}</b>${tag(dm(x.d))}</div><div class="res"><span>Oldin</span><b>${v(x.oi,x.oo)}</b></div><div class="res"><span>Keyin</span><b>${x.ni?v(x.ni,x.no):"o'chirildi"}</b></div><small>${esc(x.by)} · ${esc(x.at)} da o'zgartirdi</small></div>`).join('')||"<small>Hali hech narsa o'zgartirilmagan.</small>")};
+const eZload=zload;zload=async(page,e)=>{await eZload(page,e);
+ if(page=='attlog')e.alog=((await wapi('attlog'))||{}).log;
+ if(page=='home'&&!boss())try{await pushInfo()}catch(_){}
+};
+const eMore=P.more;P.more=()=>eMore().replace(/(<h2 class="cat">Hisobot<\/h2><div class="grid three">)/,s=>s+tile(['attlog','Tahrirlar tarixi','hist']));
+/* eslatma yoqilmagan xodimga bosh sahifada ko'rsatiladi */
+const eMine=P.mine;P.mine=()=>eMine()+(PSUB?'':pushCard().replace(/<small>Yangi topshiriq[^<]*<\/small>/,'<small>"Keldim" va "Ketdim" eslatmasi, topshiriq va to\'lov xabarlari telefoningizga keladi.</small>'));
+const DLOG=[];
 
 /* ---------- chizish va animatsiya ---------- */
 const still=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -948,7 +961,7 @@ function paint(anim){
  app.innerHTML=note+P[V.page]();
  app.classList.toggle('ring',S.reqs.some(r=>r.s=='yangi'));
  const items=S.me.boss?[['home','Bosh','home'],['emps','Xodimlar','team'],['pay','Oylik','wallet'],['chat','Chat','chat'],['more',"Bo'limlar",'grid']]:[['home','Bosh','home'],['tasks','Vazifa','task'],['chat','Chat','chat'],['more',"Bo'limlar",'grid']];
- nv.innerHTML=`<nav>${items.map(([k,l,i])=>`<button class="${V.page==k||(k=='more'&&['mod','rating','report','history','archive','profile','results','payhist','months','rules','hours','tg','money','loc','roles','leave','slip'].includes(V.page))?'on':''}" aria-label="${l}" ${go(k)}>${ic(i)}${V.page==k?`<span>${l}</span>`:''}</button>`).join('')}</nav>`;
+ nv.innerHTML=`<nav>${items.map(([k,l,i])=>`<button class="${V.page==k||(k=='more'&&['mod','rating','report','history','archive','profile','results','payhist','months','rules','hours','tg','money','loc','roles','leave','slip','attlog'].includes(V.page))?'on':''}" aria-label="${l}" ${go(k)}>${ic(i)}${V.page==k?`<span>${l}</span>`:''}</button>`).join('')}</nav>`;
  const fill=()=>document.querySelectorAll('.liq').forEach(e=>e.style.width=e.dataset.w+'%');
  if(anim){counters();requestAnimationFrame(()=>requestAnimationFrame(fill))}else{document.querySelectorAll('.liq,.bars i').forEach(e=>{e.style.transition='none';e.style.animation='none'});fill()}
 }
@@ -1120,7 +1133,7 @@ function sidebar(){
  const item=([p,l,,id,svg])=>`<button class="si${V.page==p&&(!id||V.id==id)?' on':''}" data-a="go" data-p="${p}"${id?` data-id="${id}"`:''} aria-label="${esc(l)}">${svg}<span>${esc(l)}</span></button>`;
  return `<aside><div class="brand"><img src="${LOGO}" alt=""><div><b>Kiddy Ishxona</b><small>Admin panel</small></div></div>${[['home','Boshqaruv paneli','home'],['emps','Xodimlar','team'],...(boss()?[['pay','Oylik','wallet']]:[]),['chat','Chat','chat']].map(sItem).join('')}${groups.map(([n,a])=>`<h3>${esc(n)}</h3>${a.map(item).join('')}`).join('')}<div class="me"><b>${esc(S.me.name)}</b>${sw()}<button class="pill" data-a="logout">Chiqish</button></div></aside>`;
 }
-const GRID=['emp','att','reqs','hours','rating','results','tasks','loc','roles','leave'],FULL=['home','emps','report','payhist','pay','months'];
+const GRID=['emp','att','reqs','hours','rating','results','tasks','loc','roles','leave','attlog'],FULL=['home','emps','report','payhist','pay','months'];
 const aRender=render;render=anim=>{
  const ok=!S||S.me.boss||lvl()>0,old=document.querySelector('#nv aside'),sc=old?old.scrollTop:0;
  if(S&&V.page=='more'&&WIDE.matches)V.page='home';
