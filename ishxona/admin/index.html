@@ -441,7 +441,7 @@ function repRows(){
  return table(['Xodim','Kun','Soat','Kech','Yo\'q','Dam','Berildi','Qoldi'],list.map(e=>{const s=sum(e);return `<tr><td>${who(e)}</td><td>${s.k}</td><td>${hm(s.m)}${s.noout?`<br><small class="bad">${s.noout} ketish yo'q</small>`:''}</td><td>${s.late}</td><td>${s.abs}</td><td>${s.off}</td><td>${boss()||e.id==S.me.id?money(s.g):'—'}</td><td>${boss()||e.id==S.me.id?money(e.pay-s.g):'—'}</td></tr>`}))+'<small>Ismni bossangiz, kunma-kun ko\'rinadi. "Dam" oy oxirigacha hisoblanadi.</small>';
 }
 Object.assign(P,{
- report:()=>{const R=X.rep;return head(lvl()?'Davomat hisoboti':'Kunlik hisobim','more')+`<div class="tabs noprint">${[['day','Kunlik'],['month','Oylik']].map(([k,n])=>`<button class="pill${R.mode==k?' on':''}" data-a="zmode" data-m="${k}">${n}</button>`).join('')}${boss()?`<select class="pill" id="rb" aria-label="Filial">${opts([[0,'Hamma filial'],...S.branches.map(b=>[b.id,b.name])],R.br)}</select>`:''}</div><input id="rd" class="noprint" type="${R.mode=='day'?'date':'month'}" value="${R.mode=='day'?R.date:R.date.slice(0,7)}" aria-label="Sana"><h2 class="printonly">${R.mode=='day'?R.date:R.date.slice(0,7)}</h2>${repRows()}<button class="btn noprint" data-a="xprint">PDF qilib saqlash / chop etish</button>`},
+ report:()=>{const R=X.rep;return head(lvl()?'Davomat hisoboti':'Kunlik hisobim','more')+`<div class="tabs noprint">${[['day','Kunlik'],['month','Oylik']].map(([k,n])=>`<button class="pill${R.mode==k?' on':''}" data-a="zmode" data-m="${k}">${n}</button>`).join('')}${boss()?`<select class="pill" id="rb" aria-label="Filial">${opts([[0,'Hamma filial'],...S.branches.map(b=>[b.id,b.name])],R.br)}</select>`:''}</div><input id="rd" class="noprint" type="${R.mode=='day'?'date':'month'}" value="${R.mode=='day'?R.date:R.date.slice(0,7)}" aria-label="Sana"><h2 class="printonly">${R.mode=='day'?R.date:R.date.slice(0,7)}</h2>${repRows()}<button class="btn noprint" data-a="xprint">PDF yuklab olish</button>`},
  hours:()=>head('Ish vaqti va smenalar','more')+'<small>2-smena yo\'q bo\'lsa, uning vaqtini bo\'sh qoldiring.</small>'+S.branches.map(b=>{const s=shifts(b.id);return `<div class="card form"><h2>${esc(b.name)}</h2>${[0,1].map(i=>`<div class="grid">${inp(`h${b.id}_${i}s`,`${i+1}-smena boshi`,`type="time" value="${s[i]?.s||''}"`)}${inp(`h${b.id}_${i}e`,'tugashi',`type="time" value="${s[i]?.e||''}"`)}</div>`).join('')}<button class="btn" data-a="zhours" data-id="${b.id}">Saqlash</button></div>`}).join('')
 });
 async function zload(page,e){
@@ -947,6 +947,83 @@ const eMore=P.more;P.more=()=>eMore().replace(/(<h2 class="cat">Hisobot<\/h2><di
 /* eslatma yoqilmagan xodimga bosh sahifada ko'rsatiladi */
 const eMine=P.mine;P.mine=()=>eMine()+(PSUB?'':pushCard().replace(/<small>Yangi topshiriq[^<]*<\/small>/,'<small>"Keldim" va "Ketdim" eslatmasi, topshiriq va to\'lov xabarlari telefoningizga keladi.</small>'));
 const DLOG=[];
+/* ---------- PDF yuklab olish (kutubxonasiz: sahifa -> canvas -> PDF) ---------- */
+const PDFPAGES=['home','emps','emp','pay','mine','payhist','months','history','archive','results','rating','leave','mod','money','tasks','reqs','att','attlog','profile','slip'];
+const pdfTxt=n=>{if(n.nodeType==3)return n.textContent;if(n.nodeType!=1||n.matches('.btn,.pill,.round,input,select,textarea,svg,img,script,.noprint,.form,label,.rip'))return '';
+ if(n.dataset.n!==undefined)return money(+n.dataset.n);
+ return [...n.childNodes].map(pdfTxt).map(s=>s.replace(/\s+/g,' ').trim()).filter(Boolean).join(n.matches('.row,.res,.top,.cols,.grid')?' · ':' ')};
+function pdfBlocks(root,out=[]){for(const el of root.children){
+ if(el.matches('.btn,.pill,.round,input,select,textarea,label,img,svg,script,.noprint,.form,.tabs,.printonly,[role=status]')||el.matches('.card')&&el.querySelector('input,select,textarea'))continue;
+ if(el.matches('small')&&el.textContent.includes('bossangiz'))continue;
+ if(el.tagName=='TABLE'){const rows=[...el.rows].filter(r=>!r.hidden).map(r=>[...r.cells].map(pdfTxt));if(rows.length)out.push({rows});continue}
+ if(/^H[1-3]$/.test(el.tagName)){if(el.tagName!='H1')out.push({h:pdfTxt(el)});continue}
+ if(el.matches('.row,.res,.top,.cols')||![...el.children].some(c=>!c.matches('span,b,small,i,em,strong,br,time,a'))){
+  if(el.matches('.top')&&el.querySelector('h1'))continue;const p=pdfTxt(el).trim();if(p)out.push({p});continue}
+ pdfBlocks(el,out);if(el.matches('.card'))out.push({gap:1})}
+ return out}
+function pdfPages(title,blocks){
+ const wide=blocks.some(b=>b.rows&&b.rows[0].length>5),W=wide?1754:1240,H=wide?1240:1754,M=70,CW=W-2*M,pages=[];let g,y;
+ const font=(s,w=400)=>g.font=w+' '+s+'px system-ui,-apple-system,sans-serif';
+ const page=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,H);g.textBaseline='top';pages.push(c);y=M};
+ const need=h=>{if(y+h>H-M-30){page();return true}return false};
+ const wrap=(s,w)=>{const L=[];let l='';for(let word of String(s).split(' ')){
+   while(g.measureText(word).width>w&&word.length>1){let i=word.length-1;while(i>1&&g.measureText(word.slice(0,i)).width>w)i--;if(l){L.push(l);l=''}L.push(word.slice(0,i));word=word.slice(i)}
+   const t=l?l+' '+word:word;if(l&&g.measureText(t).width>w){L.push(l);l=word}else l=t}L.push(l);return L};
+ const text=(s,size,weight,color,gap)=>{font(size,weight);for(const l of wrap(s,CW)){need(size*1.4);font(size,weight);g.fillStyle=color;g.fillText(l,M,y);y+=size*1.4}y+=gap};
+ page();
+ text('KIDDY TOYS',24,700,'#D9601F',4);text(title,40,700,'#1c1a22',4);text('Yuklab olingan sana: '+dm(nowDay())+'.'+nowDay().slice(0,4),22,400,'#6d6977',20);
+ for(const b of blocks){
+  if(b.gap){y+=14;continue}
+  if(b.h){need(230);text(b.h,30,700,'#1c1a22',8);continue}
+  if(b.p){text(b.p,24,400,'#33303b',6);continue}
+  const n=Math.max(...b.rows.map(r=>r.length));font(22,600);
+  let w=Array.from({length:n},(_,i)=>Math.min(360,Math.max(70,...b.rows.map(r=>g.measureText(r[i]||'').width+24))));
+  const k=CW/w.reduce((a,v)=>a+v,0);w=w.map(v=>v*k);
+  const row=(r,head)=>{font(22,head?700:400);const cells=w.map((cw,i)=>wrap(r[i]||'',cw-20)),h=Math.max(...cells.map(c=>c.length))*30+16;
+   if(need(h)&&!head)row(b.rows[0],true);font(22,head?700:400);
+   if(head){g.fillStyle='#FFE3D0';g.fillRect(M,y,CW,h)}
+   let x=M;cells.forEach((c,i)=>{g.fillStyle='#1c1a22';c.forEach((l,j)=>g.fillText(l,x+10,y+10+j*30));x+=w[i]});
+   g.fillStyle='#d9d6de';g.fillRect(M,y+h-1,CW,1);y+=h};
+  need(120);b.rows.forEach((r,i)=>row(r,i==0));y+=18}
+ pages.forEach((c,i)=>{g=c.getContext('2d');font(20);g.fillStyle='#8a8693';g.textBaseline='top';g.fillText('Kiddy Ishxona · '+(i+1)+' / '+pages.length,M,H-M+8)});
+ return pages}
+function pdfBytes(canvases){
+ const enc=new TextEncoder(),parts=[],off=[];let len=0;
+ const put=x=>{const u=typeof x=='string'?enc.encode(x):x;parts.push(u);len+=u.length};
+ const obj=(n,head,stream)=>{off[n]=len;put(n+' 0 obj\n'+head);if(stream){put('\nstream\n');put(stream);put('\nendstream')}put('\nendobj\n')};
+ put('%PDF-1.4\n');
+ obj(1,'<</Type/Catalog/Pages 2 0 R>>');
+ obj(2,`<</Type/Pages/Count ${canvases.length}/Kids[${canvases.map((_,i)=>(3+i*3)+' 0 R').join(' ')}]>>`);
+ canvases.forEach((c,i)=>{const p=3+i*3,pw=c.width>c.height?842:595,ph=Math.round(pw*c.height/c.width*100)/100;
+  const bin=atob(c.toDataURL('image/jpeg',.9).split(',')[1]),img=Uint8Array.from(bin,x=>x.charCodeAt(0)),cmd=`q ${pw} 0 0 ${ph} 0 0 cm /I Do Q`;
+  obj(p,`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${pw} ${ph}]/Resources<</XObject<</I ${p+2} 0 R>>>>/Contents ${p+1} 0 R>>`);
+  obj(p+1,`<</Length ${cmd.length}>>`,cmd);
+  obj(p+2,`<</Type/XObject/Subtype/Image/Width ${c.width}/Height ${c.height}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${img.length}>>`,img)});
+ const x=len,n=3+canvases.length*3;
+ put('xref\n0 '+n+'\n0000000000 65535 f \n'+Array.from({length:n-1},(_,i)=>String(off[i+1]).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<</Size ${n}/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`);
+ return new Blob(parts,{type:'application/pdf'})}
+async function pdfSave(blob,name){
+ const f=new File([blob],name,{type:'application/pdf'});
+ /* telefonda "Ulashish" oynasi: Fayllarga saqlash yoki Telegram */
+ if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name=='AbortError')return}}
+ const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+/* keldi-ketdi: kunma-kun to'liq ro'yxat */
+function pdfAttRows(){const r=X.extra.rep,R=X.rep;if(!r||R.mode=='day')return null;
+ const ids=new Set(S.emps.filter(e=>(!R.emp||e.id==R.emp)&&(!R.br||e.branch==R.br)).map(e=>e.id));
+ const rows=r.rows.filter(a=>ids.has(a.emp)).sort((a,b)=>a.d.localeCompare(b.d)||a.emp-b.emp).map(a=>{const e=emp(a.emp),m=mins(a.in,a.out);return [dm(a.d),e.name,br(e.branch),a.in||'—',a.out||'—',m?hm(m):'—']});
+ return rows.length?[['Sana','Xodim','Filial','Keldi','Ketdi','Soat'],...rows]:null}
+function pdfMake(){
+ const app=document.getElementById('app'),h=app.querySelector('h1'),day=nowDay();
+ if(V.page=='slip'){const im=app.querySelector('img.slip');if(!im||!im.complete)return;const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext('2d').drawImage(im,0,0);return pdfSave(pdfBytes([c]),SLIP.name.replace('.png','.pdf'))}
+ let title=V.page=='home'?'Bosh sahifa':h?h.textContent.trim():'Hisobot',name=V.page+(V.page=='mod'?'-'+V.id:'')+'-'+day;
+ const blocks=pdfBlocks(app);
+ if(V.page=='report'){const R=X.rep,when=R.mode=='day'?R.date:R.date.slice(0,7);title='Keldi-ketdi: '+when+(R.br?' · '+br(R.br):'');name='keldi-ketdi-'+when;
+  const t=!R.emp&&pdfAttRows();if(t)blocks.push({h:"Kunma-kun keldi-ketdi"},{rows:t})}
+ return pdfSave(pdfBytes(pdfPages(title,blocks)),name+'.pdf')}
+const fPaint=paint;paint=function(anim){fPaint(anim);
+ const app=document.getElementById('app');
+ if(S&&PDFPAGES.includes(V.page)&&!app.querySelector('[data-a=fpdf]'))app.insertAdjacentHTML('beforeend','<button class="btn alt noprint" data-a="fpdf">PDF yuklab olish</button>')};
+const fAct=act;act=async(d,b)=>{if(d.a=='fpdf'||d.a=='xprint'){await pdfMake();return}return fAct(d,b)};
 
 /* ---------- chizish va animatsiya ---------- */
 const still=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
