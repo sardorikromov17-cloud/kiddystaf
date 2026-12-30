@@ -730,7 +730,7 @@ function coords(t){const ok=(a,b)=>{a=+a;b=+b;if(Math.abs(a)>60&&Math.abs(b)<60)
  const dms=[...s.matchAll(/(\d{1,3})\s*°\s*(\d{1,2})\s*['′’]\s*(\d{1,2}(?:[.,]\d+)?)\s*["″”]?/g)];if(dms.length==2)return ok(...dms.map(x=>+x[1]+x[2]/60+parseFloat(x[3].replace(',','.'))/3600));
  /* 40,556805 70,954126 (vergulli kasr) */
  s=s.replace(/(\d{1,3}),(\d{4,})/g,'$1.$2');
- m=s.match(/(-?\d{1,3}\.\d{3,})\s*°?\s*[NSШ]?\s*[,;\/ ]\s*\+?(-?\d{1,3}\.\d{3,})/i);return m?ok(m[1],m[2]):null}
+ m=s.match(/(-?\d{1,3}\.\d+)\s*°?\s*[NSШ]?\s*[,;\/ ]\s*\+?(-?\d{1,3}\.\d+)/i);return m?ok(m[1],m[2]):null}
 /* ish vaqti: 1 dan 6 tagacha smena */
 const shRow=(b,i,s={})=>`<div class="shrow">${inp(`h${b}_${i}s`,`${i+1}-smena boshi`,`type="time" value="${s.s||''}"`)}${inp(`h${b}_${i}e`,'tugashi',`type="time" value="${s.e||''}"`)}</div>`;
 X.sn={};
@@ -788,7 +788,7 @@ const cAct=act;act=async(d,b)=>{
  if(a=='c_badd')res=await capi('branch_add',{name:val('c_bn')});
  else if(a=='c_bren')res=await capi('branch_ren',{id,name:val('bn'+id)});
  else if(a=='c_bdel')res=await capi('branch_del',{id});
- else if(a=='c_bco'){const g=coords(val('bc'+id));if(!g){geoBox('Saqlanmadi',val('bc'+id)?"Koordinata o'qilmadi. Shunday yozing: 40.556805, 70.954126. Qisqa havola (maps.app.goo.gl) ishlamaydi: xaritada joyni bosib turib raqamlarni nusxalang.":"Avval katakka koordinatani yozing. Yoki \"Shu joy\" tugmasini bosing.");return}res=await capi('branch_loc',{id,...g});geoBox(res?'Saqlandi ✓':'Saqlanmadi',res?`${g.lat.toFixed(6)}, ${g.lng.toFixed(6)}`:V.note||'Internetni tekshiring.')}
+ else if(a=='c_bco'){const g=coords(val('bc'+id));if(!g){geoBox('Saqlanmadi',val('bc'+id)?"Koordinata o'qilmadi. Shunday yozing: 40.556805, 70.954126. Qisqa havola (maps.app.goo.gl) ishlamaydi: xaritada joyni bosib turib raqamlarni nusxalang.":"Avval katakka koordinatani yozing. Yoki \"Shu joy\" tugmasini bosing.");return}const put=async()=>{const r=await capi('branch_loc',{id,...g});if(r)await reload();geoBox(r?'Saqlandi ✓':'Saqlanmadi',r?`${g.lat.toFixed(6)}, ${g.lng.toFixed(6)}`:V.note||'Internetni tekshiring.');return r};const tw=geoTwin(id,g);if(tw){geoAsk('Saqlanmadi',geoSame(tw),put);return}res=await put()}
  else if(a=='c_bclr')res=await capi('branch_loc',{id,lat:null,lng:null});
  else if(a=='c_pay')res=await capi('pay_set',{noout:val('c_no'),grace:val('c_gr')});
  else if(a=='c_radd')res=await capi('role_add',{name:val('c_rn'),lvl:+val('c_rl')});
@@ -1129,6 +1129,11 @@ function geoBox(title,text,wait){document.getElementById('geobox')?.remove();con
  b.innerHTML=`<div class="card form"><h2>${esc(title)}</h2><p>${esc(text)}</p>${wait?'':'<button class="btn" type="button">Tushunarli</button>'}</div>`;
  const k=b.querySelector('button');if(k)k.onclick=()=>b.remove();document.body.append(b)}
 const geoClose=()=>document.getElementById('geobox')?.remove();
+/* boshqa filial bilan bir nuqtaga tushib qolsa ogohlantiradi */
+const geoTwin=(id,g)=>S.branches.find(b=>b.id!=id&&b.lat!=null&&Math.hypot((b.lat-g.lat)*111320,(b.lng-g.lng)*111320*Math.cos(g.lat*Math.PI/180))<50);
+function geoAsk(title,text,save){geoBox(title,text);const k=document.createElement('button');k.type='button';k.className='btn alt';k.textContent='Baribir saqlash';
+ k.onclick=async()=>{k.disabled=true;try{await save();render(false)}catch(e){geoBox('Saqlanmadi','Internetni tekshiring va qayta bosing.')}};document.querySelector('#geobox .card').append(k)}
+const geoSame=t=>`Bu nuqta "${t.name}" filiali joylashuvi bilan deyarli bir xil. Agar u boshqa joyda bo'lsa, SAQLAMANG: telefon yangi joyni aniqlamagan. GPS va "Aniq joylashuv"ni yoqib, shu filialning eshigi oldida bir daqiqa turib, qayta bosing.`;
 function geoWhy(g){const ios=/iPhone|iPad/.test(navigator.userAgent);
  if(g.err==1)return ios?"Telefon joylashuvga ruxsat bermayapti.\n\n1. Sozlamalar → Maxfiylik va xavfsizlik → Joylashuv xizmatlari: yoqing.\n2. Shu yerda \"Safari veb-saytlari\" → \"Ilovadan foydalanganda\" va \"Aniq joylashuv\"ni yoqing.\n3. Sozlamalar → Ilovalar → Safari → Joylashuv → \"So'rash\".\n4. Ilovani butunlay yopib, qayta oching va \"Ruxsat berish\"ni bosing.":"Joylashuvga ruxsat berilmagan. Brauzer yoki ilova sozlamalaridan shu saytga \"Joylashuv\" ruxsatini bering va ilovani qayta oching.";
  if(g.err==0)return "Bu qurilma joylashuvni bera olmaydi. Telefondan kiring.";
@@ -1162,10 +1167,10 @@ async function act(d,b){
   if(g.lat===undefined){geoBox('Saqlanmadi',geoWhy(g));return}
   if(g.acc>1000){geoBox('Saqlanmadi',geoWeak(g));return}
   const save=async()=>{const ok=await api('branchloc',{id:+d.id,lat:g.lat,lng:g.lng});geoBox(ok?'Saqlandi ✓':'Saqlanmadi',ok?`${g.lat.toFixed(6)}, ${g.lng.toFixed(6)} (aniqlik ±${g.acc} metr)`:V.note||'Internetni tekshiring va qayta bosing.')};
+  const tw=geoTwin(+d.id,g);
+  if(tw){geoAsk('Saqlanmadi',geoSame(tw),save);return}
   if(g.acc<=100){await save();return}
-  geoBox('Aniqlik past',geoWeak(g)+"\n\nHozirgi nuqtani shundayligicha saqlash ham mumkin, lekin u bir necha yuz metr xato bo'lishi mumkin.");
-  const k=document.createElement('button');k.type='button';k.className='btn alt';k.textContent='Baribir saqlash';
-  k.onclick=async()=>{k.disabled=true;try{await save();render(false)}catch(e){geoBox('Saqlanmadi','Internetni tekshiring va qayta bosing.')}};document.querySelector('#geobox .card').append(k);return}
+  geoAsk('Aniqlik past',geoWeak(g)+"\n\nHozirgi nuqtani shundayligicha saqlash ham mumkin, lekin u bir necha yuz metr xato bo'lishi mumkin.",save);return}
  if(a=='quick'){if(!V.to||!num('s0')){V.note='Xodimni tanlang va summani yozing.';return}if(await api('pay',{id:V.to,type:'Avans',sum:num('s0')})){V.note='Avans yozildi.';V.to=null;return 'anim'}return}
  if(a=='addemp'){if(await api('addemp',{name:val('n'),phone:val('ph'),pass:val('pw'),role:val('r'),branch:+val('b'),pay:num('p')})){await zapi('setsched',{phone:val('ph'),shift:+val('sh'),off:X.off});await zsched();X.off=[];V.page='emps';return 'anim'}return}
  if(a=='setpass'){if(await api('setpass',{id:+d.id,pass:val('pw')}))V.note='Parol almashtirildi.';return}
