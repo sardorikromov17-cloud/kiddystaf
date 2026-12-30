@@ -126,7 +126,7 @@ nav{bottom:calc(12px + env(safe-area-inset-bottom))}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .shrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}.qbox{display:flex;flex-direction:column;gap:6px;border:1px solid #8884;border-radius:18px;padding:10px}textarea{width:100%;box-sizing:border-box;font:inherit}
 .acts2{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.acts2 .btn{width:auto;flex:1}img.slip{width:100%;border-radius:18px;box-shadow:var(--sh)}
-#edbox{position:fixed;inset:0;z-index:40;background:#0008;display:flex;align-items:center;justify-content:center;padding:16px}#edbox .card{width:100%;max-width:380px;background:var(--bg)}.pill.ed{min-width:36px;padding:0 10px;margin-left:6px}
+#geobox{position:fixed;inset:0;z-index:45;background:#0008;display:flex;align-items:center;justify-content:center;padding:16px}#geobox .card{width:100%;max-width:380px;background:var(--bg);max-height:85vh;overflow:auto}#geobox p{white-space:pre-line}#edbox{position:fixed;inset:0;z-index:40;background:#0008;display:flex;align-items:center;justify-content:center;padding:16px}#edbox .card{width:100%;max-width:380px;background:var(--bg)}.pill.ed{min-width:36px;padding:0 10px;margin-left:6px}
 .adm .st{display:inline-block;padding:2px 10px;border-radius:20px;background:#8884;font-weight:600;white-space:nowrap}.adm .s-Ishda{background:#0f766e26;color:#0f766e}.adm .s-Kechikdi,.adm .s-Kelmadi{background:#c2410c22;color:#C2410C}
 .adm .link{background:none;border:0;padding:0;font:inherit;font-weight:600;color:inherit;text-decoration:underline;cursor:pointer;min-height:0}
 @media(min-width:900px){
@@ -1112,7 +1112,21 @@ document.addEventListener('input',e=>{const el=e.target;if(!SUMS.includes(el.id)
 ['gesturestart','gesturechange','dblclick'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 const val=id=>document.getElementById(id)?.value.trim()||'';
 const num=id=>Number(val(id).replace(/\D/g,''));
-const where=()=>new Promise(res=>{if(!navigator.geolocation)return res({});navigator.geolocation.getCurrentPosition(p=>res({lat:p.coords.latitude,lng:p.coords.longitude}),()=>res({}),{enableHighAccuracy:true,timeout:10000})});
+/* ---------- joylashuv: aniqroq signalni kutadi va sababini ko'rsatadi ---------- */
+const locate=()=>new Promise(res=>{const G=navigator.geolocation;if(!G)return res({err:0});let best,id,t,done=false;
+ const end=r=>{if(done)return;done=true;clearTimeout(t);if(id!==undefined)G.clearWatch(id);res(r)},got=p=>{const r={lat:p.coords.latitude,lng:p.coords.longitude,acc:Math.round(p.coords.accuracy)};if(!best||r.acc<best.acc)best=r;if(best.acc<=50)end(best)};
+ t=setTimeout(()=>{if(best)return end(best);G.getCurrentPosition(p=>{got(p);end(best)},e=>end({err:e.code}),{enableHighAccuracy:false,timeout:10000,maximumAge:60000})},20000);
+ id=G.watchPosition(got,e=>{if(e.code==1)end({err:1})},{enableHighAccuracy:true,maximumAge:0});if(done)G.clearWatch(id)});
+const where=async()=>{const g=await locate();return g.lat===undefined?{}:{lat:g.lat,lng:g.lng}};
+function geoBox(title,text,wait){document.getElementById('geobox')?.remove();const b=document.createElement('div');b.id='geobox';b.setAttribute('role','alertdialog');b.setAttribute('aria-label',title);
+ b.innerHTML=`<div class="card form"><h2>${esc(title)}</h2><p>${esc(text)}</p>${wait?'':'<button class="btn" type="button">Tushunarli</button>'}</div>`;
+ const k=b.querySelector('button');if(k)k.onclick=()=>b.remove();document.body.append(b)}
+const geoClose=()=>document.getElementById('geobox')?.remove();
+function geoWhy(g){const ios=/iPhone|iPad/.test(navigator.userAgent);
+ if(g.err==1)return ios?"Telefon joylashuvga ruxsat bermayapti.\n\n1. Sozlamalar → Maxfiylik va xavfsizlik → Joylashuv xizmatlari: yoqing.\n2. Shu yerda \"Safari veb-saytlari\" → \"Ilovadan foydalanganda\" va \"Aniq joylashuv\"ni yoqing.\n3. Sozlamalar → Ilovalar → Safari → Joylashuv → \"So'rash\".\n4. Ilovani butunlay yopib, qayta oching va \"Ruxsat berish\"ni bosing.":"Joylashuvga ruxsat berilmagan. Brauzer yoki ilova sozlamalaridan shu saytga \"Joylashuv\" ruxsatini bering va ilovani qayta oching.";
+ if(g.err==0)return "Bu qurilma joylashuvni bera olmaydi. Telefondan kiring.";
+ return "Telefon joylashuvni topa olmadi. GPS va internetni yoqing, deraza yoki eshik oldiga chiqib, qayta bosing."}
+const geoWeak=g=>`Aniqlik past: ±${g.acc} metr. ${/iPhone|iPad/.test(navigator.userAgent)?'Sozlamalar → Maxfiylik va xavfsizlik → Joylashuv xizmatlari → Safari veb-saytlari ichida "Aniq joylashuv"ni yoqing.':'Telefon sozlamasida aniq joylashuvni yoqing.'} Keyin eshik yoki deraza oldida qayta bosing.`;
 async function enter(){V.page='home';let ok;try{ok=await api('load')}catch(err){if(cacheLoad()){render(true);return}throw err}if(ok){OFF='';await loadFaces();if(!boss())X.mybr=null;render(true);refresh()}}
 async function act(d,b){
  const a=d.a;
@@ -1133,8 +1147,14 @@ async function act(d,b){
  if(a=='logout'){if(V.out!==true){V.out=true;V.note='Chiqish uchun yana bir marta bosing.';return}V.out=false;try{await pushOff();cacheClear();await api('logout')}finally{setToken(null);S=null;X.cache={}}return 'anim'}
  if(a=='mark'){const id=d.id?+d.id:S.me.id,att=S.att[id];
   if(att&&!att.out&&V.ketdi!=id){V.ketdi=id;V.note='Ishni tugatdingizmi? Tasdiqlash uchun “Ketdi” tugmasini yana bosing.';return}V.ketdi=null;
-  await api('mark',d.id?{id:+d.id}:await where());await xload();return}
- if(a=='branchloc'){const g=await where();if(!g.lat){V.note='Joylashuv olinmadi. Ruxsat bering.';return}if(await api('branchloc',{id:+d.id,...g}))V.note='Joylashuv saqlandi.';return}
+  let g={};if(!d.id){geoBox('Joylashuv aniqlanmoqda...','Biroz kuting, telefonni yopmang.',true);g=await locate()}
+  const ok=await api('mark',d.id?{id:+d.id}:g.lat===undefined?{}:{lat:g.lat,lng:g.lng});geoClose();
+  if(!ok&&!d.id&&V.note&&/Joylashuv|uzoqdasiz/.test(V.note))geoBox('Belgilanmadi',g.lat===undefined?geoWhy(g):g.acc>100?V.note+'\n\n'+geoWeak(g):V.note);
+  await xload();return}
+ if(a=='branchloc'){geoBox('Joylashuv aniqlanmoqda...','20 soniyagacha kuting. Filial ichida, deraza yoki eshik oldida turing.',true);const g=await locate();
+  if(g.lat===undefined){geoBox('Saqlanmadi',geoWhy(g));return}
+  if(g.acc>100){geoBox('Saqlanmadi',geoWeak(g));return}
+  if(await api('branchloc',{id:+d.id,lat:g.lat,lng:g.lng}))geoBox('Saqlandi ✓',`Filial joylashuvi saqlandi (aniqlik ±${g.acc} metr). Endi xodim 200 metr ichida "Keldim" bosa oladi.`);else geoBox('Saqlanmadi',V.note||'Internetni tekshiring va qayta bosing.');return}
  if(a=='quick'){if(!V.to||!num('s0')){V.note='Xodimni tanlang va summani yozing.';return}if(await api('pay',{id:V.to,type:'Avans',sum:num('s0')})){V.note='Avans yozildi.';V.to=null;return 'anim'}return}
  if(a=='addemp'){if(await api('addemp',{name:val('n'),phone:val('ph'),pass:val('pw'),role:val('r'),branch:+val('b'),pay:num('p')})){await zapi('setsched',{phone:val('ph'),shift:+val('sh'),off:X.off});await zsched();X.off=[];V.page='emps';return 'anim'}return}
  if(a=='setpass'){if(await api('setpass',{id:+d.id,pass:val('pw')}))V.note='Parol almashtirildi.';return}
