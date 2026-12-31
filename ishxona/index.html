@@ -152,7 +152,7 @@ let OK=false, S=null, Y=Array(12).fill(0), V={page:'home',id:null,note:'',setup:
 
 async function rpc(fn,body){
  if(DEMO&&fn=='ish_w'&&/^(set|del)att$/.test(body.p_action))demoEdit(body.p_action,body.p);
- if(DEMO)return fn=='ish_l'?demoL(body):fn=='ish_c'?demoC(body):fn=='ish_x'?demoX(body):fn=='ish_y'?demoY(body):fn=='ish_z'?demoZ(body):fn=='ish_w'?demoW(body):fn=='ish_p'?demoP(body):fn=='ish_n'?demoN():demo(fn,body);
+ if(DEMO)return fn=='ish_o'?demoO(body):fn=='ish_l'?demoL(body):fn=='ish_c'?demoC(body):fn=='ish_x'?demoX(body):fn=='ish_y'?demoY(body):fn=='ish_z'?demoZ(body):fn=='ish_w'?demoW(body):fn=='ish_p'?demoP(body):fn=='ish_n'?demoN():demo(fn,body);
  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),12000);
  const r=await fetch(URL_+fn,{signal:ac.signal,method:'POST',headers:{apikey:ANON,'Content-Type':'application/json'},body:JSON.stringify(body)}).finally(()=>clearTimeout(tm));
  if(!r.ok)throw new Error(r.status);return r.json();
@@ -174,7 +174,7 @@ const ini=n=>esc(String(n).trim().split(/\s+/).map(w=>w[0]).slice(0,2).join('').
 const emp=id=>S.emps.find(e=>e.id==id)||{id:0,name:'—',role:'',pay:0};
 const br=id=>(S.branches.find(b=>b.id==id)||{name:''}).name;
 const at=id=>S.att[id];
-const status=id=>{const a=at(id);return !a?(onLeave(id,new Date().toLocaleDateString('en-CA'))?'Ruxsat':isOff(id,new Date().toLocaleDateString('en-CA'))?'Dam':'Kelmadi'):a.out?'Ketdi':a.in>shiftOf(emp(id)).s?'Kechikdi':'Ishda'};
+const status=id=>{const a=at(id);return !a?(onLeave(id,new Date().toLocaleDateString('en-CA'))?'Ruxsat':isOff(id,new Date().toLocaleDateString('en-CA'))?'Dam':'Kelmadi'):a.out?'Ketdi':outNow(id)?'Tashqarida':a.in>shiftOf(emp(id)).s?'Kechikdi':'Ishda'};
 const tag=t=>`<span class="tag">${esc(t)}</span>`;
 const go=(page,id)=>`data-a="go" data-p="${page}"${id?` data-id="${id}"`:''}`;
 const head=(t,back='home')=>`<div class="top"><button class="round" aria-label="Orqaga" ${go(back)}>${ic('back')}</button><h1>${t}</h1><img class="logo" src="${LOGO}" alt="Kiddy"></div>`;
@@ -465,7 +465,7 @@ function dayFrac(e,a){
  const c=payCfg();if(a.d.slice(0,7)<c.from)return 1;
  const now=new Date().toTimeString().slice(0,5),open=!a.out&&a.d==nowDay();
  if(!a.in||!a.out&&!open)return c.noout=='full'?1:c.noout=='zero'?0:.5;
- const w=open?(now>a.in?mins(a.in,now):0):mins(a.in,a.out),len=shiftLen(e);
+ const w=Math.max(0,(open?(now>a.in?mins(a.in,now):0):mins(a.in,a.out))-(a.p||0)),len=shiftLen(e);
  return w+c.grace>=len?1:w/len;
 }
 function earned(e,m){
@@ -1008,6 +1008,38 @@ const fPaint=paint;paint=function(anim){fPaint(anim);
  const app=document.getElementById('app');
  if(S&&PDFPAGES.includes(V.page)&&!app.querySelector('[data-a=fpdf]'))app.insertAdjacentHTML('beforeend','<button class="btn alt noprint" data-a="fpdf">PDF yuklab olish</button>')};
 const fAct=act;act=async(d,b)=>{if(d.a=='fpdf'||d.a=='xprint'){await pdfMake();return}return fAct(d,b)};
+/* ---------- ish vaqtida tashqariga chiqib kelish ---------- */
+const OKIND={ish:'Ish bo\'yicha',shaxsiy:'Shaxsiy'};
+const DOUT=[];
+const outsToday=()=>DEMO?DOUT:S.outs||[];
+const outNow=id=>outsToday().find(o=>o.emp==id&&!o.to&&o.d==nowDay());
+function demoO(b){const p=b.p||{},a=b.p_action,now=new Date().toTimeString().slice(0,5);
+ if(a=='start'){if((p.note||'').trim().length<3)return {error:'Qayerga va nima uchun chiqayotganingizni yozing.'};DOUT.unshift({id:Date.now(),emp:S.me.id,name:S.me.name,d:nowDay(),from:now,to:null,kind:p.kind,note:p.note})}
+ else if(a=='end'){const o=DOUT.find(o=>o.emp==S.me.id&&!o.to);if(o)o.to=now}
+ else{const i=DOUT.findIndex(o=>o.id==p.id);if(i<0)return {error:'Yozuv topilmadi.'};if(a=='del')DOUT.splice(i,1);else DOUT[i].kind=p.kind}
+ return {ok:true}}
+const outLen=o=>mins(o.from,o.to||(o.d==nowDay()?new Date().toTimeString().slice(0,5):o.from));
+const canOut=o=>boss()||lvl()>0&&o.emp!=S.me.id;
+function outsCard(list,title,withDate){if(!list.length)return '';
+ return `<div class="card"><h2>${title}</h2>`+list.map(o=>`<div class="res"><span><b>${esc(o.name)}</b><br><small>${withDate?dm(o.d)+' · ':''}${o.from} – ${o.to||'hali qaytmadi'} (${hm(outLen(o))}) · ${esc(o.note)}</small></span>${tag(OKIND[o.kind])}</div>`+(canOut(o)?`<div class="grid"><button class="pill" data-a="o_kind" data-id="${o.id}" data-k="${o.kind=='ish'?'shaxsiy':'ish'}">${o.kind=='ish'?'Shaxsiy deb belgilash':'Ish bo\'yicha deb belgilash'}</button>${boss()?`<button class="pill del" data-a="o_del" data-id="${o.id}">${V.sure=='o'+o.id?'Yana bosing':"O'chirish"}</button>`:''}</div>`:'')).join('')+'<small>Shaxsiy vaqt ish soatidan ayiriladi, ish bo\'yicha chiqish to\'liq hisoblanadi.</small></div>'}
+function outForm(){const a=S.att[S.me.id],o=outNow(S.me.id);if(S.me.boss||!a||a.out)return '';
+ if(o)return `<div class="card glow"><h2>Siz tashqaridasiz</h2><small>${o.from} dan · ${OKIND[o.kind]} · ${esc(o.note)}</small><button class="btn" data-a="o_end">Qaytdim</button></div>`;
+ return `<div class="card form"><h2>Tashqariga chiqish</h2><label>Turi<select id="o_k"><option value="ish">Ish bo'yicha (vaqt hisoblanadi)</option><option value="shaxsiy">Shaxsiy (vaqt ayiriladi)</option></select></label>${inp('o_n','Qayerga, nima uchun','placeholder="Masalan: bankka"')}<button class="btn alt" data-a="o_start">Tashqariga chiqdim</button></div>`}
+const oMine=P.mine;P.mine=()=>oMine().replace('<div class="card glow"><h2>Bugungi holat</h2>',()=>outForm()+'<div class="card glow"><h2>Bugungi holat</h2>')+outsCard(outsToday().filter(o=>o.emp==S.me.id),'Bugun tashqariga chiqishlarim');
+const oHome=P.home;P.home=()=>oHome()+(boss()||lvl()>0?outsCard(outsToday().filter(o=>!S.me.boss?o.emp!=S.me.id:true),'Bugun tashqariga chiqqanlar'):'');
+const oRep=P.report;P.report=()=>{const R=X.rep,r=X.extra.rep;let l=(DEMO?DOUT:r&&r.outs)||[];
+ const ids=new Set(S.emps.filter(e=>(!R.br||e.branch==R.br)&&(!R.emp||e.id==R.emp)).map(e=>e.id));ids.add(S.me.id);
+ l=l.filter(o=>ids.has(o.emp)&&(R.mode=='day'?o.d==R.date:o.d.startsWith(R.date.slice(0,7))));
+ return oRep()+outsCard(l,'Tashqariga chiqishlar',R.mode!='day')};
+const oAct=act;act=async(d,b)=>{const a=d.a;if(!a.startsWith('o_'))return oAct(d,b);
+ let body={},action=a.slice(2);
+ if(a=='o_start')body={kind:val('o_k'),note:val('o_n')};
+ else if(a=='o_end'){geoBox('Joylashuv aniqlanmoqda...','Biroz kuting.',true);const g=await locate();geoClose();if(g.lat!==undefined)body={lat:g.lat,lng:g.lng}}
+ else if(a=='o_kind'){action='setkind';body={id:+d.id,kind:d.k}}
+ else if(a=='o_del'){if(V.sure!='o'+d.id){V.sure='o'+d.id;return}V.sure=null;body={id:+d.id}}
+ const r=await rpc('ish_o',{p_token:token,p_action:action,p:body});
+ if(r.error){if(r.error=='auth'){setToken(null);S=null;return}V.note=r.error;geoBox('Bajarilmadi',r.error);return}
+ await api('load');await xload();if(V.page=='report')await refresh();OK=true;return a=='o_start'?'clear':undefined};
 
 /* ---------- chizish va animatsiya ---------- */
 const still=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
