@@ -412,7 +412,8 @@ const WD=['Ya','Du','Se','Ch','Pa','Ju','Sh'];
 const shifts=b=>X.sched.branches[b]||[{s:'09:00',e:'18:00'}];
 const sch=id=>X.sched.emps[id]||{shift:0,off:[]};
 const shiftOf=e=>shifts(e.branch)[sch(e.id).shift]||shifts(e.branch)[0];
-const isOff=(id,d)=>sch(id).off.includes(new Date(d+'T12:00').getDay());
+const isHol=d=>!!S?.hol?.includes(d);
+const isOff=(id,d)=>isHol(d)||sch(id).off.includes(new Date(d+'T12:00').getDay());
 const hm=m=>`${Math.floor(m/60)}:${String(m%60).padStart(2,'0')}`;
 const mins=(a,b)=>{if(!a||!b)return 0;const f=t=>+t.slice(0,2)*60+ +t.slice(3,5);return (f(b)-f(a)+1440)%1440};
 const shiftOpts=(b,sel)=>opts(shifts(b).map((s,i)=>[i,`${i+1}-smena · ${s.s}–${s.e}`]),sel);
@@ -493,7 +494,7 @@ function dayFrac(e,a){
 }
 function earned(e,m){
  if(!m)return null;
- const rt=m.rate?.[e.id],pay=rt?rt.pay:e.pay,off=d=>rt?rt.off.includes(new Date(d+'T12:00').getDay()):isOff(e.id,d);
+ const rt=m.rate?.[e.id],pay=rt?rt.pay:e.pay,off=d=>isHol(d)||(rt?rt.off.includes(new Date(d+'T12:00').getDay()):isOff(e.id,d));
  const ym=m.date.slice(0,7),[y,mo]=ym.split('-').map(Number),n=new Date(y,mo,0).getDate();
  let work=0;for(let i=1;i<=n;i++)if(!off(ym+'-'+String(i).padStart(2,'0')))work++;
  const came=m.rows.filter(a=>a.emp==e.id&&a.d>=ym+'-01'&&a.d<=m.date),k=came.length,h=came.reduce((s,a)=>s+mins(a.in,a.out),0);
