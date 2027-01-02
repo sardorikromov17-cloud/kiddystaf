@@ -177,7 +177,7 @@ let OK=false, S=null, Y=Array(12).fill(0), V={page:'home',id:null,note:'',setup:
 
 async function rpc(fn,body){
  if(DEMO&&fn=='ish_w'&&/^(set|del)att$/.test(body.p_action))demoEdit(body.p_action,body.p);
- if(DEMO)return fn=='ish_q'?demoQ(body):fn=='ish_o'?demoO(body):fn=='ish_l'?demoL(body):fn=='ish_c'?demoC(body):fn=='ish_x'?demoX(body):fn=='ish_y'?demoY(body):fn=='ish_z'?demoZ(body):fn=='ish_w'?demoW(body):fn=='ish_p'?demoP(body):fn=='ish_n'?demoN():demo(fn,body);
+ if(DEMO)return fn=='ish_r'?demoR(body):fn=='ish_q'?demoQ(body):fn=='ish_o'?demoO(body):fn=='ish_l'?demoL(body):fn=='ish_c'?demoC(body):fn=='ish_x'?demoX(body):fn=='ish_y'?demoY(body):fn=='ish_z'?demoZ(body):fn=='ish_w'?demoW(body):fn=='ish_p'?demoP(body):fn=='ish_n'?demoN():demo(fn,body);
  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),12000);
  const r=await fetch(URL_+fn,{signal:ac.signal,method:'POST',headers:{apikey:ANON,'Content-Type':'application/json'},body:JSON.stringify(body)}).finally(()=>clearTimeout(tm));
  if(!r.ok)throw new Error(r.status);return r.json();
@@ -1163,6 +1163,31 @@ const qAct=act;act=async(d,b)=>{const a=d.a;if(!a.startsWith('q_'))return qAct(d
 /* oy ma'lumoti yuklanganda qarzlar ham yangilanadi */
 const qLM=loadMonth;loadMonth=async date=>{const r=await rpc('ish_q',{p_token:token,p_action:'list',p:{}});if(r.list)X.debts=r.list;return qLM(date)};
 
+/* ---------- rahbarlar ---------- */
+const DBOSS=[{id:1,name:'Sinov Rahbar',phone:'900000000',me:true,main:true},{id:2,name:'Sinov Rahbar 2',phone:'901112233',me:false,main:false}];
+function demoR(b){const p=b.p||{},a=b.p_action;
+ if(a=='list')return {list:DBOSS.map(x=>({...x}))};
+ if((a=='add'||a=='pass')&&(p.pass||'').length<8)return {error:'Parol kamida 8 belgi bo\'lsin.'};
+ if(a=='add')DBOSS.push({id:Date.now(),name:p.name,phone:p.phone});
+ if(a=='off')DBOSS.splice(DBOSS.findIndex(x=>x.id==p.id),1);
+ return {ok:true}}
+const pwAttr='type="password" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Kamida 8 belgi"';
+P.bosses=()=>{if(!boss())return head('Rahbarlar','more')+'<div class="card"><small>Faqat rahbar uchun.</small></div>';
+ const l=X.extra.bosses;
+ return head('Rahbarlar','more')+(!l?'<small>Yuklanmoqda...</small>':l.map(r=>`<div class="card form"><h2>${esc(r.name)}</h2><small>+998 ${esc(r.phone)}${r.main?' · bosh rahbar':''}${r.me?' · siz':''}</small>${r.me||r.main?'':`${inp('bp'+r.id,'Yangi parol',pwAttr)}<div class="grid"><button class="btn" data-a="bs_pass" data-id="${r.id}">Parolni saqlash</button><button class="btn alt" data-a="bs_off" data-id="${r.id}">${V.sure=='b'+r.id?'Aniqmi?':'Rahbarlikdan olish'}</button></div>`}</div>`).join('')
+ +`<div class="card form"><h2>Yangi rahbar</h2>${inp('bn','Ismi')}${inp('bph','Telefon raqami','type="tel"')}${inp('bpw','Parol',pwAttr)}<button class="btn" data-a="bs_add">Rahbar qo'shish</button></div>`)};
+const bsMore=P.more;P.more=()=>boss()?bsMore().replace(/(<h2 class="cat">Sozlamalar<\/h2><div class="grid three">)/,s=>s+tile(['bosses','Rahbarlar','team'])):bsMore();
+const bsLoad=zload;zload=async(page,e)=>{await bsLoad(page,e);if(page=='bosses'){const r=await rpc('ish_r',{p_token:token,p_action:'list',p:{}});e.bosses=r.list||[]}};
+const bsAct=act;act=async(d,b)=>{const a=d.a;if(!a.startsWith('bs_'))return bsAct(d,b);
+ let body;
+ if(a=='bs_add')body={name:val('bn'),phone:val('bph'),pass:val('bpw')};
+ else if(a=='bs_pass')body={id:+d.id,pass:val('bp'+d.id)};
+ else{if(V.sure!='b'+d.id){V.sure='b'+d.id;return}V.sure=null;body={id:+d.id}}
+ const r=await rpc('ish_r',{p_token:token,p_action:a.slice(3),p:body});
+ if(r.error){if(r.error=='auth'){setToken(null);S=null;return}V.note=r.error;return}
+ if(a=='bs_pass')V.note='Parol saqlandi. Endi shu telefon va parol bilan kiradi.';
+ await xload();OK=true;return 'clear'};
+
 /* ---------- chizish va animatsiya ---------- */
 const still=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
 function counters(){document.querySelectorAll('[data-n]').forEach(el=>{const n=+el.dataset.n;if(still())return;const t0=performance.now();const f=t=>{const k=Math.min(1,(t-t0)/450);el.textContent=money(n*(1-Math.pow(1-k,3)));if(k<1&&el.isConnected)requestAnimationFrame(f)};el.textContent='0';requestAnimationFrame(f)})}
@@ -1377,7 +1402,7 @@ function sidebar(){
  const item=([p,l,,id,svg])=>`<button class="si${V.page==p&&(!id||V.id==id)?' on':''}" data-a="go" data-p="${p}"${id?` data-id="${id}"`:''} aria-label="${esc(l)}">${svg}<span>${esc(l)}</span></button>`;
  return `<aside><div class="brand"><img src="${LOGO}" alt=""><div><b>Kiddy Ishxona</b><small>Admin panel</small></div></div>${[['home','Boshqaruv paneli','home'],['emps','Xodimlar','team'],...(boss()?[['pay','Oylik','wallet']]:[]),['chat','Chat','chat']].map(sItem).join('')}${groups.map(([n,a])=>`<h3>${esc(n)}</h3>${a.map(item).join('')}`).join('')}<div class="me"><b>${esc(S.me.name)}</b>${sw()}<button class="pill" data-a="logout">Chiqish</button></div></aside>`;
 }
-const GRID=['emp','att','reqs','hours','rating','results','tasks','loc','roles','leave','attlog'],FULL=['home','fund','debts','emps','report','payhist','pay','months'];
+const GRID=['emp','att','reqs','hours','rating','results','tasks','loc','roles','leave','attlog'],FULL=['home','fund','debts','bosses','emps','report','payhist','pay','months'];
 const aRender=render;render=anim=>{
  const ok=!S||S.me.boss||lvl()>0,old=document.querySelector('#nv aside'),sc=old?old.scrollTop:0;
  if(S&&V.page=='more'&&WIDE.matches)V.page='home';
