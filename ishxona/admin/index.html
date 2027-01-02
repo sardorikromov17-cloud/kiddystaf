@@ -1172,11 +1172,12 @@ function demoR(b){const p=b.p||{},a=b.p_action;
  if(a=='off')DBOSS.splice(DBOSS.findIndex(x=>x.id==p.id),1);
  return {ok:true}}
 const pwAttr='type="password" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Kamida 8 belgi"';
-P.bosses=()=>{if(!boss())return head('Rahbarlar','more')+'<div class="card"><small>Faqat rahbar uchun.</small></div>';
+const isMain=()=>DEMO?boss():!!S.me.main;
+P.bosses=()=>{if(!isMain())return head('Rahbarlar','more')+'<div class="card"><small>Faqat bosh rahbar uchun.</small></div>';
  const l=X.extra.bosses;
  return head('Rahbarlar','more')+(!l?'<small>Yuklanmoqda...</small>':l.map(r=>`<div class="card form"><h2>${esc(r.name)}</h2><small>+998 ${esc(r.phone)}${r.main?' · bosh rahbar':''}${r.me?' · siz':''}</small>${r.me||r.main?'':`${inp('bp'+r.id,'Yangi parol',pwAttr)}<div class="grid"><button class="btn" data-a="bs_pass" data-id="${r.id}">Parolni saqlash</button><button class="btn alt" data-a="bs_off" data-id="${r.id}">${V.sure=='b'+r.id?'Aniqmi?':'Rahbarlikdan olish'}</button></div>`}</div>`).join('')
  +`<div class="card form"><h2>Yangi rahbar</h2>${inp('bn','Ismi')}${inp('bph','Telefon raqami','type="tel"')}${inp('bpw','Parol',pwAttr)}<button class="btn" data-a="bs_add">Rahbar qo'shish</button></div>`)};
-const bsMore=P.more;P.more=()=>boss()?bsMore().replace(/(<h2 class="cat">Sozlamalar<\/h2><div class="grid three">)/,s=>s+tile(['bosses','Rahbarlar','team'])):bsMore();
+const bsMore=P.more;P.more=()=>isMain()?bsMore().replace(/(<h2 class="cat">Sozlamalar<\/h2><div class="grid three">)/,s=>s+tile(['bosses','Rahbarlar','team'])):bsMore();
 const bsLoad=zload;zload=async(page,e)=>{await bsLoad(page,e);if(page=='bosses'){const r=await rpc('ish_r',{p_token:token,p_action:'list',p:{}});e.bosses=r.list||[]}};
 const bsAct=act;act=async(d,b)=>{const a=d.a;if(!a.startsWith('bs_'))return bsAct(d,b);
  let body;
