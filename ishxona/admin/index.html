@@ -515,7 +515,10 @@ function dayFrac(e,a){
  const c=payCfg();if(a.d.slice(0,7)<c.from)return 1;
  const now=new Date().toTimeString().slice(0,5),open=!a.out&&a.d==nowDay();
  if(!a.in||!a.out&&!open)return c.noout=='full'?1:c.noout=='zero'?0:.5;
- const w=Math.max(0,(open?(now>a.in?mins(a.in,now):0):mins(a.in,a.out))-(a.p||0)),len=shiftLen(e);
+ /* erta kelgan xodimga hisob smena boshidan yuritiladi */
+ const sh=shiftOf(e),st=sh&&a.in<sh.s&&mins(a.in,sh.s)<=240?sh.s:a.in,end=open?now:a.out;
+ const raw=(open&&now<=a.in)||(st!=a.in&&end>=a.in&&end<=st)?0:mins(st,end);
+ const w=Math.max(0,raw-(a.p||0)),len=shiftLen(e);
  return w+c.grace>=len?1:w/len;
 }
 function earned(e,m){
@@ -761,7 +764,7 @@ function coords(t){const ok=(a,b)=>{a=+a;b=+b;if(Math.abs(a)>60&&Math.abs(b)<60)
 /* ish vaqti: 1 dan 6 tagacha smena */
 const shRow=(b,i,s={})=>`<div class="shrow">${inp(`h${b}_${i}s`,`${i+1}-smena boshi`,`type="time" value="${s.s||''}"`)}${inp(`h${b}_${i}e`,'tugashi',`type="time" value="${s.e||''}"`)}</div>`;
 X.sn={};
-P.hours=()=>head('Ish vaqti va smenalar','more')+'<small>Smena kerak bo\'lmasa, ikkala vaqtini o\'chirib saqlang. Yangi filial "Filiallar" bo\'limida qo\'shiladi.</small>'+(boss()?`<div class="card form"><h2>Oylik hisobi: soat bo'yicha</h2><small>To'liq smena ishlansa 1 kun, kam ishlansa shunga yarasha qismi yoziladi. Ortiqcha soatga qo'shimcha haq yo'q.</small>${inp('c_gr','Kechirimli daqiqa (shuncha kam bo\'lsa ham to\'liq kun)',`type="number" min="0" max="120" value="${payCfg().grace}"`)}<label>"Ketdim" bosilmagan kun<select id="c_no">${opts(Object.entries(NOOUT),payCfg().noout)}</select></label><button class="btn" data-a="c_pay">Hisob qoidasini saqlash</button></div>`:'')+S.branches.map(b=>{const s=shifts(b.id),n=Math.max(X.sn[b.id]||0,s.length);return `<div class="card form"><h2>${esc(b.name)}</h2>${Array.from({length:n},(_,i)=>shRow(b.id,i,s[i])).join('')}<div class="grid"><button class="btn alt" data-cq="shift" data-id="${b.id}">+ Smena qo'shish</button><button class="btn" data-a="c_hours" data-id="${b.id}">Saqlash</button></div></div>`}).join('')+`<button class="btn alt" ${go('loc')}>Filial qo'shish</button>`;
+P.hours=()=>head('Ish vaqti va smenalar','more')+'<small>Smena kerak bo\'lmasa, ikkala vaqtini o\'chirib saqlang. Yangi filial "Filiallar" bo\'limida qo\'shiladi.</small>'+(boss()?`<div class="card form"><h2>Oylik hisobi: soat bo'yicha</h2><small>To'liq smena ishlansa 1 kun, kam ishlansa shunga yarasha qismi yoziladi. Ortiqcha soatga qo'shimcha haq yo'q. Erta kelsa, hisob smena boshlanishidan yuritiladi.</small>${inp('c_gr','Kechirimli daqiqa (shuncha kam bo\'lsa ham to\'liq kun)',`type="number" min="0" max="120" value="${payCfg().grace}"`)}<label>"Ketdim" bosilmagan kun<select id="c_no">${opts(Object.entries(NOOUT),payCfg().noout)}</select></label><button class="btn" data-a="c_pay">Hisob qoidasini saqlash</button></div>`:'')+S.branches.map(b=>{const s=shifts(b.id),n=Math.max(X.sn[b.id]||0,s.length);return `<div class="card form"><h2>${esc(b.name)}</h2>${Array.from({length:n},(_,i)=>shRow(b.id,i,s[i])).join('')}<div class="grid"><button class="btn alt" data-cq="shift" data-id="${b.id}">+ Smena qo'shish</button><button class="btn" data-a="c_hours" data-id="${b.id}">Saqlash</button></div></div>`}).join('')+`<button class="btn alt" ${go('loc')}>Filial qo'shish</button>`;
 /* lavozimlar */
 const lvlSel=(id,v)=>`<label>Ruxsati<select id="${id}">${opts(LVL.map((t,i)=>[i,t]),v)}</select></label>`;
 P.roles=()=>head('Lavozimlar','more')+(!boss()?'':`<div class="card form"><h2>Yangi lavozim</h2>${inp('c_rn','Lavozim nomi')}${lvlSel('c_rl',0)}<button class="btn" data-a="c_radd">Lavozim qo'shish</button></div>`+'<small>Oylik va to\'lov yozish har doim faqat rahbarda.</small>'+RL.map((r,i)=>`<div class="card form">${inp('rn'+i,'Nomi',`value="${esc(r.name)}"${r.name=='Kassir'?' readonly':''}`)}${lvlSel('rl'+i,r.lvl)}<div class="grid"><button class="btn alt" data-a="c_redit" data-i="${i}">Saqlash</button>${r.name=='Kassir'?'':`<button class="pill del" data-a="c_rdel" data-i="${i}">${V.sure=='r'+i?'Yana bosing':"O'chirish"}</button>`}</div></div>`).join(''));
