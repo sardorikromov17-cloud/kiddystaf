@@ -122,6 +122,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;overflow-x:clip;overscroll
 body{touch-action:pan-x pan-y;background-attachment:scroll;min-height:100dvh}
 button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 input,select,textarea{font-size:16px!important}
+input[type=time],input[type=date],input[type=month]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;text-align:left}input::-webkit-date-and-time-value{text-align:left;margin:0}
 .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.grid.three{grid-template-columns:repeat(3,minmax(0,1fr))}
 #app{width:100%;padding-top:calc(16px + env(safe-area-inset-top));padding-bottom:calc(110px + env(safe-area-inset-bottom))}
 nav{bottom:calc(12px + env(safe-area-inset-bottom))}
@@ -525,7 +526,7 @@ const wRows=repRows;repRows=()=>{const h=wRows(),r=X.extra.rep,R=X.rep;if(!r||R.
  const m={...r,date:R.mode=='day'?R.date:(end<today?end:today)},list=S.emps.filter(e=>(!R.br||e.branch==R.br)&&(boss()||e.id==S.me.id));if(!list.length)return h;
  return h+`<div class="card scroll"><h2>${dm(m.date)} gacha oylik hisobi</h2><table><tr><th>Xodim</th><th>Oylik</th><th>Kun</th><th>Ishladi</th></tr>${list.map(e=>{const x=earned(e,m);return `<tr><td>${esc(e.name)}</td><td>${money(x.pay)}</td><td>${x.eq} / ${x.work}</td><td>${money(x.val)}</td></tr>`}).join('')}</table></div>`};
 const wMonths=P.months;P.months=()=>{const l=X.extra.locks||[],now=new Date().toLocaleDateString('en-CA').slice(0,7);return wMonths()+`<div class="card form"><h2>Qarzni o'tkazish</h2><small>Tugagan oyda ishlaganidan ko'p olingan pul keyingi oyga qarz bo'ladi.</small><label>Qaysi oydan hisoblansin<input id="cf" type="month" value="${X.extra.from||''}"></label><button class="btn alt" data-a="wcarry">Saqlash</button></div><div class="card form"><h2>Oyni qulflash</h2><small>Qulflangan oyga to'lov yozib, o'tgan kunlarini o'zgartirib bo'lmaydi.</small>${l.includes(now)?'':`<button class="btn alt" data-a="wlock">${V.sure=='lock'?'Tasdiqlash uchun yana bosing':MON[new Date().getMonth()]+' oyini qulflash'}</button>`}${l.map(m=>`<div class="res"><span>🔒 ${m}</span><button class="pill" data-a="wunlock" data-m="${m}">Ochish</button></div>`).join('')}</div>`};
-P.tg=()=>{const t=X.extra.tg;return head('Telegram hisobot','more')+(!t?'<small>Yuklanmoqda...</small>':`<div class="card form"><small>1. Telegramda @BotFather → /newbot → tokenni nusxalang.<br>2. Botni hisobot guruhiga qo'shing.<br>3. Guruh ID sini yozing (odatda -100 bilan boshlanadi).</small>${inp('w_tk','Bot tokeni',`type="password" autocomplete="off" placeholder="${t.has?'Saqlangan (o\'zgartirmasangiz bo\'sh qoldiring)':''}"`)}${inp('w_ch','Guruh ID',`value="${esc(t.chat)}"`)}${inp('w_at','Har kuni soat nechada',`type="time" value="${t.at}"`)}<label>Avtomatik yuborish<select id="w_on">${opts([['1','Yoqilgan'],['0',"O'chirilgan"]],t.on?'1':'0')}</select></label><button class="btn" data-a="wtg">Saqlash</button><button class="btn alt" data-a="wtgsend">Hozir sinab yuborish</button>${t.status?`<small>Oxirgi yuborish: ${t.status==200?'✓ yetib bordi':'xato (kod '+t.status+')'}</small>`:''}</div>`)};
+P.tg=()=>{const t=X.extra.tg;return head('Telegram hisobot','more')+(!t?'<small>Yuklanmoqda...</small>':`<div class="card form"><small>1. Telegramda @BotFather → /newbot → tokenni nusxalang.<br>2. Botni hisobot guruhiga qo'shing.<br>3. Guruh ID sini yozing (odatda -100 bilan boshlanadi).</small>${inp('w_tk','Bot tokeni',`type="password" autocomplete="off" placeholder="${t.has?'Saqlangan (o\'zgartirmasangiz bo\'sh qoldiring)':''}"`)}${inp('w_ch','Guruh ID',`value="${esc(t.chat)}"`)}${inp('w_at','Ertalabki hisobot soati',`type="time" value="${t.at}"`)}${inp('w_at2','Kechki hisobot soati',`type="time" value="${t.at2||''}"`)}<label>Avtomatik yuborish<select id="w_on">${opts([['1','Yoqilgan'],['0',"O'chirilgan"]],t.on?'1':'0')}</select></label><button class="btn" data-a="wtg">Saqlash</button><button class="btn alt" data-a="wtgsend">Hozir sinab yuborish</button>${t.status?`<small>Oxirgi yuborish: ${t.status==200?'✓ yetib bordi':'xato (kod '+t.status+')'}</small>`:''}</div>`)};
 const wMore=P.more;P.more=()=>boss()?wMore().replace(/(<h2 class="cat">Sozlamalar<\/h2><div class="grid three">)/,(s)=>s+tile(['tg','Telegram','bell'])):wMore();
 const wLoad=zload;zload=async(page,e)=>{await wLoad(page,e);
  if(['emp','home','mine','pay','fund'].includes(page)){await zsched();if(page=='emp')X.off=[...sch(V.id).off];X.asof=X.pick||nowDay();e.m=await loadMonth(X.asof)}
@@ -540,16 +541,16 @@ async function wact(d){
  if(a=='wcarry'){if(await wapi('carryfrom',{m:val('cf')})){await xload();OK=true}return}
  if(a=='wlock'){if(V.sure!='lock'){V.sure='lock';return}V.sure=null;if(await wapi('lock')){await xload();OK=true}return}
  if(a=='wunlock'){if(await wapi('unlock',{m:d.m})){await xload();OK=true}return}
- if(a=='wtg'||a=='wtgsend'){const r=await wapi(a=='wtg'?'tgsave':'tgsend',{token:val('w_tk'),chat:val('w_ch'),at:val('w_at'),on:val('w_on')=='1'});if(r){if(a=='wtg'){OK=true}else V.note="Yuborildi. Guruhni tekshiring.";await new Promise(s=>setTimeout(s,a=='wtg'?0:2500));await xload();return 'clear'}return}
+ if(a=='wtg'||a=='wtgsend'){const r=await wapi(a=='wtg'?'tgsave':'tgsend',{token:val('w_tk'),chat:val('w_ch'),at:val('w_at'),at2:val('w_at2'),on:val('w_on')=='1'});if(r){if(a=='wtg'){OK=true}else V.note="Yuborildi. Guruhni tekshiring.";await new Promise(s=>setTimeout(s,a=='wtg'?0:2500));await xload();return 'clear'}return}
 }
 document.addEventListener('change',e=>{if(e.target.id=='wd'&&e.target.value){X.pick=e.target.value==nowDay()?'':e.target.value;X.asof=e.target.value;X.extra.m=null;render(false);refresh()}});
-const WDEMO={locks:[],tg:{has:false,chat:'',at:'20:00',on:false,status:null}};
+const WDEMO={locks:[],tg:{has:false,chat:'',at:'09:00',at2:'20:00',on:false,status:null}};
 function demoW(b){const a=b.p_action,p=b.p||{},now=new Date().toLocaleDateString('en-CA').slice(0,7);
  if(a=='locks')return {locks:[...WDEMO.locks]};
  if(a=='attlog')return {log:[...DLOG]};
  if(a=='lock')WDEMO.locks=[now];
  if(a=='unlock')WDEMO.locks=WDEMO.locks.filter(m=>m!=p.m);
- if(a=='tgsave')Object.assign(WDEMO.tg,{chat:p.chat,at:p.at,on:p.on,has:WDEMO.tg.has||!!p.token});
+ if(a=='tgsave')Object.assign(WDEMO.tg,{chat:p.chat,at:p.at,at2:p.at2,on:p.on,has:WDEMO.tg.has||!!p.token});
  if(a.startsWith('tg'))return {tg:{...WDEMO.tg}};
  if(a=='editemp'){const x=D.emps.find(e=>e.id==p.id);Object.assign(x,{name:p.name,phone:p.phone,role:p.role,branch:+p.branch,pay:+p.pay})}
  return {ok:true}}
