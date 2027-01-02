@@ -509,12 +509,12 @@ function earned(e,m){
  let pl=0,ul=0;for(let i=1;i<=n;i++){const d=ym+'-'+String(i).padStart(2,'0'),l=d<=m.date&&!off(d)&&!came.some(a=>a.d==d)&&onLeave(e.id,d);if(l)l.paid?pl++:ul++}
  const val=work?Math.min(pay,Math.round(pay*(sumF+pl)/work)):0,got=m.pays.filter(p=>p.emp==e.id&&(p.m?p.m==ym:p.d<=m.date)).reduce((s,p)=>s+p.sum,0),carry=m.carry?.[e.id]||0;
  let miss=0;for(let i=1;i<=n;i++){const d=ym+'-'+String(i).padStart(2,'0');if((d<m.date||d==m.date&&d<nowDay())&&!off(d)&&!came.some(a=>a.d==d)&&!onLeave(e.id,d))miss++}
- return {pay,k,eq,noout,short:Math.round(short*100)/100,cut:work?Math.round(pay*short/work):0,h,pl,ul,work,val,got,carry,miss,lost:work?Math.round(pay*miss/work):0,left:val-got-carry};
+ return {pay,k,eq,noout,short:Math.round(short*100)/100,cut:work?Math.round(pay*short/work):0,h,pl,ul,work,val,got,carry,miss,lost:work?Math.round(pay*miss/work):0,adj:qAdj(e.id,ym),left:val-got-carry+qAdj(e.id,ym)};
 }
 async function loadMonth(date){const d=await zapi('report',{from:date.slice(0,7)+'-01',to:date});return d?{...d,date}:null}
 function earnCard(e){
  const x=earned(e,X.extra.m);
- return `<div class="card"><div class="top"><h2>Ishlab topgani</h2><input id="wd" type="date" value="${X.asof}" max="${new Date().toLocaleDateString('en-CA')}" aria-label="Qaysi kungacha" style="width:auto"></div>`+(!x?'<small>Yuklanmoqda...</small></div>':`<small>Oylik: ${money(x.pay)} so'm · ${dm(X.extra.m.date)} holatiga</small><div style="margin:8px 0"><span class="big">${money(x.val)}</span> <small>so'm</small></div><div class="cols three"><div>${x.eq} / ${x.work}<small>Kun (soatga ko'ra)</small></div><div>${hm(x.h)}<small>Soat</small></div><div>${money(x.got)}<small>Olgan</small></div></div>${x.miss?`<div class="res"><span>Hisoblanmagan kun: ${x.miss}</span><b class="bad">−${money(x.lost)} so'm</b></div>`:''}${x.short>0?`<div class="res"><span>Kam ishlangan soat (${x.short} kunlik)</span><b class="bad">−${money(x.cut)} so'm</b></div>`:''}${x.noout?`<small>${x.noout} kunda "Ketdim" bosilmagan: ${NOOUT[payCfg().noout].toLowerCase()} deb olindi.</small>`:''}${x.carry?`<div class="res"><span>Oldingi oydan qarz</span><b class="bad">−${money(x.carry)} so'm</b></div>`:''}<div class="res"><span>${x.left<0?'Ortiqcha olgan (qarz)':'Olishi kerak'}</span><b class="${x.left<0?'bad':''}">${money(Math.abs(x.left))} so'm</b></div><small>Hisob: oylik ÷ ${x.work} ish kuni × ishlagan soatga ko'ra kun. To'liq smena = 1 kun.</small></div>`);
+ return `<div class="card"><div class="top"><h2>Ishlab topgani</h2><input id="wd" type="date" value="${X.asof}" max="${new Date().toLocaleDateString('en-CA')}" aria-label="Qaysi kungacha" style="width:auto"></div>`+(!x?'<small>Yuklanmoqda...</small></div>':`<small>Oylik: ${money(x.pay)} so'm · ${dm(X.extra.m.date)} holatiga</small><div style="margin:8px 0"><span class="big">${money(x.val)}</span> <small>so'm</small></div><div class="cols three"><div>${x.eq} / ${x.work}<small>Kun (soatga ko'ra)</small></div><div>${hm(x.h)}<small>Soat</small></div><div>${money(x.got)}<small>Olgan</small></div></div>${x.miss?`<div class="res"><span>Hisoblanmagan kun: ${x.miss}</span><b class="bad">−${money(x.lost)} so'm</b></div>`:''}${x.short>0?`<div class="res"><span>Kam ishlangan soat (${x.short} kunlik)</span><b class="bad">−${money(x.cut)} so'm</b></div>`:''}${x.noout?`<small>${x.noout} kunda "Ketdim" bosilmagan: ${NOOUT[payCfg().noout].toLowerCase()} deb olindi.</small>`:''}${x.carry?`<div class="res"><span>Oldingi oydan qarz</span><b class="bad">−${money(x.carry)} so'm</b></div>`:''}${x.adj?`<div class="res"><span>${x.adj<0?'Qarzi (oldi-berdi)':'Bizning qarzimiz'}</span><b class="${x.adj<0?'bad':''}">${x.adj<0?'−':'+'}${money(Math.abs(x.adj))} so'm</b></div>`:''}<div class="res"><span>${x.left<0?'Ortiqcha olgan (qarz)':'Olishi kerak'}</span><b class="${x.left<0?'bad':''}">${money(Math.abs(x.left))} so'm</b></div><small>Hisob: oylik ÷ ${x.work} ish kuni × ishlagan soatga ko'ra kun. To'liq smena = 1 kun.</small></div>`);
 }
 const pastForm=e=>`<div class="card form"><h2>O'tgan kunni belgilash</h2><small>Ilovaga yozilmagan yoki xato yozilgan kun uchun.</small>${inp('w_d','Sana',`type="date" value="${new Date().toLocaleDateString('en-CA')}" max="${new Date().toLocaleDateString('en-CA')}"`)}<div class="grid">${inp('w_i','Keldi','type="time"')}${inp('w_o','Ketdi','type="time"')}</div><button class="btn" data-a="watt" data-id="${e.id}">Saqlash</button></div>`;
 const editForm=e=>`<div class="card form"><h2>Asosiy ma'lumotlar</h2>${inp('e_n','Ismi',`value="${esc(e.name)}"`)}${inp('e_ph','Telefon raqami (kirish uchun)',`type="tel" value="${esc(e.phone)}"`)}<label>Lavozimi<select id="e_r">${opts(ROLES.map(x=>[x,x]),e.role)}</select></label><label>Filial<select id="e_b">${opts(S.branches.map(b=>[b.id,b.name]),e.branch)}</select></label>${inp('p',"Fiksa oylik (so'm)",`inputmode="numeric" value="${money(e.pay)}"`)}<small>Yangi oylik shu oydan hisoblanadi, o'tgan oylar o'zgarmaydi.</small><button class="btn" data-a="wedit" data-id="${e.id}">O'zgarishlarni saqlash</button></div>`;
@@ -859,6 +859,7 @@ function slipData(){
  const x=earned(e,m),pays=m.pays.filter(p=>p.emp==e.id&&(p.m?p.m==X.sl.m:true));
  const rows=[['Oylik (fiksa)',money(x.pay)+" so'm"],['Oydagi ish kuni',x.work],['Kelgan kun',x.k],['Ishlagan soat',hm(x.h)],['Soatga ko\'ra kun',x.eq],['Haqli ruxsat (kun)',x.pl],['Haqsiz ruxsat (kun)',x.ul],['Kelmagan kun',x.miss],['Hisoblandi',money(x.val)+" so'm",1]];
  if(x.carry)rows.push(['Oldingi oydan qarz','−'+money(x.carry)+" so'm"]);
+ if(x.adj)rows.push([x.adj<0?'Qarz (oldi-berdi)':'Bizning qarzimiz',(x.adj<0?'−':'+')+money(Math.abs(x.adj))+" so'm"]);
  pays.slice().sort((a,b)=>a.d<b.d?-1:1).forEach(p=>rows.push([p.type+' · '+dm(p.d),'−'+money(p.sum)+" so'm"]));
  rows.push([x.left<0?'Ortiqcha olgan (qarz)':'Qoldiq',money(Math.abs(x.left))+" so'm",2]);
  return {e,m,rows};
@@ -1081,40 +1082,51 @@ const fltAct=act;act=async(d,b)=>{
 /* ---------- oylik fondi: kimga qancha berildi, qancha qoldi ---------- */
 function fundRows(){const m=X.extra.m;return S.emps.filter(e=>!V.br||e.branch==V.br).map(e=>{
  const ps=S.pays.filter(p=>p.emp==e.id),got=ps.reduce((s,p)=>s+p.sum,0),adv=ps.filter(p=>p.type=='Avans').reduce((s,p)=>s+p.sum,0),debt=m?.carry?.[e.id]||0;
- return {e,got,adv,debt,left:e.pay-got-debt,earn:m?earned(e,m).val:null}}).sort((a,b)=>a.e.name.localeCompare(b.e.name))}
+ return {e,got,adv,debt,adj:qAdj(e.id,nowDay().slice(0,7)),left:e.pay-got-debt+qAdj(e.id,nowDay().slice(0,7)),earn:m?earned(e,m).val:null}}).sort((a,b)=>a.e.name.localeCompare(b.e.name))}
 const fundSum=(l,k)=>l.reduce((s,r)=>s+(k=='pay'?r.e.pay:r[k]),0);
 function fundBlocks(){const l=fundRows(),t=['Jami',money(fundSum(l,'pay')),money(fundSum(l,'got')),money(fundSum(l,'left'))];
  return [{p:(V.br?br(V.br):'Hamma filial')+' · '+MON[new Date().getMonth()]},{rows:[['Xodim','Oylik','Berildi','Qoldi'],...l.map(r=>[r.e.name,money(r.e.pay),money(r.got),money(r.left)]),t]}]}
 P.fund=()=>{if(!boss())return head('Oylik fondi','home')+'<div class="card"><small>Faqat rahbar uchun.</small></div>';
  const l=fundRows(),mon=MON[new Date().getMonth()];
  return head('Oylik fondi','home')+brChips(S.emps)+`<div class="card glow"><small>${mon} · ${V.br?esc(br(V.br)):'Hamma filial'} · ${l.length} xodim</small><div style="margin:6px 0"><span class="big">${money(fundSum(l,'pay'))}</span> <small>so'm fond</small></div><div class="cols"><div>${money(fundSum(l,'got'))}<small>Berildi</small></div><div>${money(fundSum(l,'left'))}<small>Qoldi</small></div></div></div>`
- +(l.map(r=>`<div class="card fund"><div class="top"><button class="link" data-a="go" data-p="emp" data-id="${r.e.id}">${esc(r.e.name)}</button><small>${esc(br(r.e.branch))}</small></div><div class="cols three"><div>${money(r.e.pay)}<small>Oylik</small></div><div>${money(r.got)}<small>Berildi</small></div><div class="${r.left<0?'bad':''}">${money(r.left)}<small>${r.left<0?'Ortiqcha':'Qoldi'}</small></div></div><small>${r.earn==null?'':'Bugungacha ishlab topdi: '+money(r.earn)}${r.adv?' · shundan avans: '+money(r.adv):''}${r.debt?' · oldingi oydan qarz: '+money(r.debt):''}</small></div>`).join('')||'<div class="card"><small>Xodim yo\'q.</small></div>')};
+ +(l.map(r=>`<div class="card fund"><div class="top"><button class="link" data-a="go" data-p="emp" data-id="${r.e.id}">${esc(r.e.name)}</button><small>${esc(br(r.e.branch))}</small></div><div class="cols three"><div>${money(r.e.pay)}<small>Oylik</small></div><div>${money(r.got)}<small>Berildi</small></div><div class="${r.left<0?'bad':''}">${money(r.left)}<small>${r.left<0?'Ortiqcha':'Qoldi'}</small></div></div><small>${r.earn==null?'':'Bugungacha ishlab topdi: '+money(r.earn)}${r.adv?' · shundan avans: '+money(r.adv):''}${r.debt?' · oldingi oydan qarz: '+money(r.debt):''}${r.adj<0?' · qarzi ayirildi: '+money(-r.adj):r.adj>0?' · bizning qarzimiz qo\'shildi: '+money(r.adj):''}</small></div>`).join('')||'<div class="card"><small>Xodim yo\'q.</small></div>')};
 
 /* ---------- oldi-berdi: xodim qarzi va bizning qarzimiz ---------- */
 const DK={xodim:'Xodim bizdan qarz',biz:'Biz xodimga qarzmiz',xq:'Xodim qarzini qaytardi',bq:'Biz qarzimizni to\'ladik'};
 const DSG={xodim:-1,biz:1,xq:1,bq:-1};
 const DDEBT=[];
 const debts=()=>DEMO?DDEBT:X.debts||[];
-const dBal=id=>debts().filter(q=>q.emp==id).reduce((s,q)=>s+DSG[q.kind]*q.sum,0);
-const dText=b=>b<0?'Xodim bizdan qarz: '+money(-b):b>0?'Biz qarzmiz: '+money(b):'Qarz yo\'q';
+const qMon=()=>nowDay().slice(0,7);
+const qAdj=(id,m)=>debts().filter(q=>q.emp==id&&q.m==m).reduce((s,q)=>s+DSG[q.kind]*q.sum,0);
+const dBal=id=>qAdj(id,qMon());
+const dText=b=>b<0?'Oylikdan ayiriladi: '+money(-b):b>0?'Oylikka qo\'shiladi: '+money(b):'Qarz yo\'q';
+/* oyligim, qarzim, hisob-kitobdan keyin */
+function dSum(id,me){const e=S.emps.find(x=>x.id==id)||(S.me.id==id?S.me:null);if(!e||!e.pay)return '';
+ const got=S.pays.filter(p=>p.emp==id).reduce((s,p)=>s+p.sum,0),carry=X.extra.m?.carry?.[id]||0,own=debts().filter(q=>q.emp==id&&q.m==qMon()),
+  minus=own.reduce((s,q)=>s+(DSG[q.kind]<0?q.sum:0),0),plus=own.reduce((s,q)=>s+(DSG[q.kind]>0?q.sum:0),0),left=e.pay-got-carry+plus-minus;
+ const row=(t,v,c='')=>`<div class="res"><span>${t}</span><b class="${c}">${v} so'm</b></div>`;
+ return row(me?'Oyligim':'Oyligi',money(e.pay))+(minus?row(me?'Qarzim / ayiriladi':'Qarzi / ayiriladi','−'+money(minus),'bad'):'')+(plus?row(me?'Menga qo\'shiladi':'Qo\'shiladi','+'+money(plus)):'')+(carry?row('Oldingi oydan qarz','−'+money(carry),'bad'):'')+(got?row(me?'Olganman':'Olgan','−'+money(got)):'')
+  +row(left<0?'Qarz bo\'lib qoladi':me?'Hisob-kitobda olaman':'Hisob-kitobda oladi',money(Math.abs(left)),left<0?'bad':'')}
 function demoQ(b){const p=b.p||{},a=b.p_action;
  if(a=='list')return {list:[...DDEBT]};
- if(a=='add'){if(!(+p.sum>0))return {error:'Summani to\'g\'ri yozing.'};DDEBT.unshift({id:Date.now(),emp:+p.emp,kind:p.kind,sum:+p.sum,note:p.note,d:p.d||nowDay()})}
+ if(a=='add'){if(!(+p.sum>0))return {error:'Summani to\'g\'ri yozing.'};DDEBT.unshift({id:Date.now(),m:qMon(),emp:+p.emp,kind:p.kind,sum:+p.sum,note:p.note,d:p.d||nowDay()})}
  else{const i=DDEBT.findIndex(q=>q.id==p.id);if(i>=0)DDEBT.splice(i,1)}
  return {ok:true}}
 const dForm=id=>`<div class="card form"><h2>Oldi-berdi yozish</h2>${id?`<input type="hidden" id="q_e" value="${id}">`:`<label>Xodim<select id="q_e"><option value="">Tanlang</option>${opts([...S.emps].sort((a,b)=>a.name.localeCompare(b.name)).map(e=>[e.id,e.name]),V.qe)}</select></label>`}<label>Turi<select id="q_k">${opts(Object.entries(DK),V.qk||'xodim')}</select></label>${inp('q_s',"Summa (so'm)",'inputmode="numeric"')}${inp('q_n','Izoh','placeholder="Masalan: dekabr oyidan qolgan"')}${inp('q_d','Sana',`type="date" value="${nowDay()}"`)}<button class="btn" data-a="q_add">Yozib qo'yish</button></div>`;
-const dRows=(l,can)=>l.map(q=>`<div class="res"><span><b>${money(q.sum)} so'm</b><br><small>${DK[q.kind]} · ${dm(q.d)}${q.note?' · '+esc(q.note):''}</small></span>${can?`<button class="pill" data-a="q_del" data-id="${q.id}">${V.sure=='q'+q.id?'Aniqmi?':'O\'chirish'}</button>`:''}</div>`).join('');
-const dCard=(id,can)=>{const l=debts().filter(q=>q.emp==id);return `<div class="card"><h2>Oldi-berdi</h2><small class="${dBal(id)<0?'bad':''}">${dText(dBal(id))}</small>${dRows(l,can)}</div>`};
-P.debts=()=>{if(!boss())return head('Oldi-berdi','more')+dCard(S.me.id);
+const dRows=(l,can)=>l.map(q=>`<div class="res"><span><b>${money(q.sum)} so'm</b><br><small>${DK[q.kind]} · ${dm(q.d)}${q.m<qMon()?' · ✓ oylikda hisoblangan':''}${q.note?' · '+esc(q.note):''}</small></span>${can?`<button class="pill" data-a="q_del" data-id="${q.id}">${V.sure=='q'+q.id?'Aniqmi?':'O\'chirish'}</button>`:''}</div>`).join('');
+const dCard=(id,can,me)=>{const l=debts().filter(q=>q.emp==id);return `<div class="card"><h2>${MON[new Date().getMonth()]} hisob-kitobi</h2>${dSum(id,me)}${l.length?'<h2>Oldi-berdi</h2>'+dRows(l,can):''}</div>`};
+P.debts=()=>{if(!boss())return head('Oldi-berdi','more')+dCard(S.me.id,false,true);
  const l=S.emps.map(e=>({e,b:dBal(e.id)})).filter(r=>debts().some(q=>q.emp==r.e.id)).sort((a,b)=>a.e.name.localeCompare(b.e.name));
- return head('Oldi-berdi','more')+`<div class="card glow"><div class="cols three" style="margin:-15px -16px"><div>${money(l.reduce((s,r)=>s+Math.max(0,-r.b),0))}<small>Xodimlar bizga qarz</small></div><div>${money(l.reduce((s,r)=>s+Math.max(0,r.b),0))}<small>Biz qarzmiz</small></div><div>${l.filter(r=>r.b).length}<small>Xodim</small></div></div></div>`+dForm()
+ return head('Oldi-berdi','more')+`<div class="card glow"><div class="cols three" style="margin:-15px -16px"><div>${money(l.reduce((s,r)=>s+Math.max(0,-r.b),0))}<small>Oylikdan ayiriladi</small></div><div>${money(l.reduce((s,r)=>s+Math.max(0,r.b),0))}<small>Oylikka qo'shiladi</small></div><div>${l.filter(r=>r.b).length}<small>Xodim</small></div></div></div>`+dForm()
  +(l.map(r=>`<div class="card fund"><div class="top"><button class="link" data-a="go" data-p="emp" data-id="${r.e.id}">${esc(r.e.name)}</button><small class="${r.b<0?'bad':''}">${dText(r.b)}</small></div></div>`).join('')||'<div class="card"><small>Hali yozuv yo\'q.</small></div>')};
 const qEmp=P.emp;P.emp=()=>{const h=qEmp();if(!boss())return h;const add=dCard(V.id,true)+dForm(V.id);
  return h.includes('>Oylik yozish</button>')?h.replace('>Oylik yozish</button>',()=>'>Oylik yozish</button>'+add):h+add};
-const qMine=P.mine;P.mine=()=>qMine()+(!S.me.boss&&debts().some(q=>q.emp==S.me.id)?dCard(S.me.id):'');
+const qHas=()=>!S.me.boss&&debts().some(q=>q.emp==S.me.id);
+const qMine=P.mine;P.mine=()=>qMine()+(qHas()?dCard(S.me.id,false,true):'');
+const qHome=P.home;P.home=()=>{const h=qHome();return h+(qHas()&&!h.includes('hisob-kitobi</h2>')?dCard(S.me.id,false,true):'')};
 const qMore=P.more;P.more=()=>boss()?qMore().replace('<h2 class="cat">Moliya</h2><div class="grid three">',s=>s+tile(['debts','Oldi-berdi','coin'])):qMore();
 const qLoad=zload;zload=async(page,e)=>{await qLoad(page,e);
- if(['emp','debts','mine'].includes(page)){const r=await rpc('ish_q',{p_token:token,p_action:'list',p:{}});X.debts=r.list||[]}};
+ if(['emp','debts','mine','home','pay','fund','slip'].includes(page)){const r=await rpc('ish_q',{p_token:token,p_action:'list',p:{}});X.debts=r.list||[]}};
 const qAct=act;act=async(d,b)=>{const a=d.a;if(!a.startsWith('q_'))return qAct(d,b);
  let body;
  if(a=='q_add'){V.qe=val('q_e');V.qk=val('q_k');if(!V.qe){V.note='Xodimni tanlang.';return}if(!num('q_s')){V.note='Summani yozing.';return}
@@ -1124,6 +1136,8 @@ const qAct=act;act=async(d,b)=>{const a=d.a;if(!a.startsWith('q_'))return qAct(d
  if(r.error){if(r.error=='auth'){setToken(null);S=null;return}V.note=r.error;return}
  if(a=='q_add')V.qe='';
  await xload();OK=true;return a=='q_add'?'clear':undefined};
+/* oy ma'lumoti yuklanganda qarzlar ham yangilanadi */
+const qLM=loadMonth;loadMonth=async date=>{const r=await rpc('ish_q',{p_token:token,p_action:'list',p:{}});if(r.list)X.debts=r.list;return qLM(date)};
 
 /* ---------- chizish va animatsiya ---------- */
 const still=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
