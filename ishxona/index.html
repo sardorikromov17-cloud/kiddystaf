@@ -153,7 +153,7 @@ let OK=false, S=null, Y=Array(12).fill(0), V={page:'home',id:null,note:'',setup:
 
 async function rpc(fn,body){
  if(DEMO&&fn=='ish_w'&&/^(set|del)att$/.test(body.p_action))demoEdit(body.p_action,body.p);
- if(DEMO)return fn=='ish_o'?demoO(body):fn=='ish_l'?demoL(body):fn=='ish_c'?demoC(body):fn=='ish_x'?demoX(body):fn=='ish_y'?demoY(body):fn=='ish_z'?demoZ(body):fn=='ish_w'?demoW(body):fn=='ish_p'?demoP(body):fn=='ish_n'?demoN():demo(fn,body);
+ if(DEMO)return fn=='ish_q'?demoQ(body):fn=='ish_o'?demoO(body):fn=='ish_l'?demoL(body):fn=='ish_c'?demoC(body):fn=='ish_x'?demoX(body):fn=='ish_y'?demoY(body):fn=='ish_z'?demoZ(body):fn=='ish_w'?demoW(body):fn=='ish_p'?demoP(body):fn=='ish_n'?demoN():demo(fn,body);
  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),12000);
  const r=await fetch(URL_+fn,{signal:ac.signal,method:'POST',headers:{apikey:ANON,'Content-Type':'application/json'},body:JSON.stringify(body)}).finally(()=>clearTimeout(tm));
  if(!r.ok)throw new Error(r.status);return r.json();
@@ -962,7 +962,7 @@ const eMore=P.more;P.more=()=>eMore().replace(/(<h2 class="cat">Hisobot<\/h2><di
 const eMine=P.mine;P.mine=()=>eMine()+(PSUB?'':pushCard().replace(/<small>Yangi topshiriq[^<]*<\/small>/,'<small>"Keldim" va "Ketdim" eslatmasi, topshiriq va to\'lov xabarlari telefoningizga keladi.</small>'));
 const DLOG=[];
 /* ---------- PDF yuklab olish (kutubxonasiz: sahifa -> canvas -> PDF) ---------- */
-const PDFPAGES=['home','emps','emp','pay','mine','payhist','months','history','archive','results','rating','leave','mod','money','tasks','reqs','att','attlog','profile','slip','fund'];
+const PDFPAGES=['home','emps','emp','pay','mine','payhist','months','history','archive','results','rating','leave','mod','money','tasks','reqs','att','attlog','profile','slip','fund','debts'];
 const pdfTxt=n=>{if(n.nodeType==3)return n.textContent;if(n.nodeType!=1||n.matches('.btn,.pill,.round,input,select,textarea,svg,img,script,.noprint,.form,label,.rip'))return '';
  if(n.dataset.n!==undefined)return money(+n.dataset.n);
  return [...n.childNodes].map(pdfTxt).map(s=>s.replace(/\s+/g,' ').trim()).filter(Boolean).join(n.matches('.row,.res,.top,.cols,.grid')?' · ':' ')};
@@ -1089,6 +1089,41 @@ P.fund=()=>{if(!boss())return head('Oylik fondi','home')+'<div class="card"><sma
  const l=fundRows(),mon=MON[new Date().getMonth()];
  return head('Oylik fondi','home')+brChips(S.emps)+`<div class="card glow"><small>${mon} · ${V.br?esc(br(V.br)):'Hamma filial'} · ${l.length} xodim</small><div style="margin:6px 0"><span class="big">${money(fundSum(l,'pay'))}</span> <small>so'm fond</small></div><div class="cols"><div>${money(fundSum(l,'got'))}<small>Berildi</small></div><div>${money(fundSum(l,'left'))}<small>Qoldi</small></div></div></div>`
  +(l.map(r=>`<div class="card fund"><div class="top"><button class="link" data-a="go" data-p="emp" data-id="${r.e.id}">${esc(r.e.name)}</button><small>${esc(br(r.e.branch))}</small></div><div class="cols three"><div>${money(r.e.pay)}<small>Oylik</small></div><div>${money(r.got)}<small>Berildi</small></div><div class="${r.left<0?'bad':''}">${money(r.left)}<small>${r.left<0?'Ortiqcha':'Qoldi'}</small></div></div><small>${r.earn==null?'':'Bugungacha ishlab topdi: '+money(r.earn)}${r.adv?' · shundan avans: '+money(r.adv):''}${r.debt?' · oldingi oydan qarz: '+money(r.debt):''}</small></div>`).join('')||'<div class="card"><small>Xodim yo\'q.</small></div>')};
+
+/* ---------- oldi-berdi: xodim qarzi va bizning qarzimiz ---------- */
+const DK={xodim:'Xodim bizdan qarz',biz:'Biz xodimga qarzmiz',xq:'Xodim qarzini qaytardi',bq:'Biz qarzimizni to\'ladik'};
+const DSG={xodim:-1,biz:1,xq:1,bq:-1};
+const DDEBT=[];
+const debts=()=>DEMO?DDEBT:X.debts||[];
+const dBal=id=>debts().filter(q=>q.emp==id).reduce((s,q)=>s+DSG[q.kind]*q.sum,0);
+const dText=b=>b<0?'Xodim bizdan qarz: '+money(-b):b>0?'Biz qarzmiz: '+money(b):'Qarz yo\'q';
+function demoQ(b){const p=b.p||{},a=b.p_action;
+ if(a=='list')return {list:[...DDEBT]};
+ if(a=='add'){if(!(+p.sum>0))return {error:'Summani to\'g\'ri yozing.'};DDEBT.unshift({id:Date.now(),emp:+p.emp,kind:p.kind,sum:+p.sum,note:p.note,d:p.d||nowDay()})}
+ else{const i=DDEBT.findIndex(q=>q.id==p.id);if(i>=0)DDEBT.splice(i,1)}
+ return {ok:true}}
+const dForm=id=>`<div class="card form"><h2>Oldi-berdi yozish</h2>${id?`<input type="hidden" id="q_e" value="${id}">`:`<label>Xodim<select id="q_e"><option value="">Tanlang</option>${opts([...S.emps].sort((a,b)=>a.name.localeCompare(b.name)).map(e=>[e.id,e.name]),V.qe)}</select></label>`}<label>Turi<select id="q_k">${opts(Object.entries(DK),V.qk||'xodim')}</select></label>${inp('q_s',"Summa (so'm)",'inputmode="numeric"')}${inp('q_n','Izoh','placeholder="Masalan: dekabr oyidan qolgan"')}${inp('q_d','Sana',`type="date" value="${nowDay()}"`)}<button class="btn" data-a="q_add">Yozib qo'yish</button></div>`;
+const dRows=(l,can)=>l.map(q=>`<div class="res"><span><b>${money(q.sum)} so'm</b><br><small>${DK[q.kind]} · ${dm(q.d)}${q.note?' · '+esc(q.note):''}</small></span>${can?`<button class="pill" data-a="q_del" data-id="${q.id}">${V.sure=='q'+q.id?'Aniqmi?':'O\'chirish'}</button>`:''}</div>`).join('');
+const dCard=(id,can)=>{const l=debts().filter(q=>q.emp==id);return `<div class="card"><h2>Oldi-berdi</h2><small class="${dBal(id)<0?'bad':''}">${dText(dBal(id))}</small>${dRows(l,can)}</div>`};
+P.debts=()=>{if(!boss())return head('Oldi-berdi','more')+dCard(S.me.id);
+ const l=S.emps.map(e=>({e,b:dBal(e.id)})).filter(r=>debts().some(q=>q.emp==r.e.id)).sort((a,b)=>a.e.name.localeCompare(b.e.name));
+ return head('Oldi-berdi','more')+`<div class="card glow"><div class="cols three" style="margin:-15px -16px"><div>${money(l.reduce((s,r)=>s+Math.max(0,-r.b),0))}<small>Xodimlar bizga qarz</small></div><div>${money(l.reduce((s,r)=>s+Math.max(0,r.b),0))}<small>Biz qarzmiz</small></div><div>${l.filter(r=>r.b).length}<small>Xodim</small></div></div></div>`+dForm()
+ +(l.map(r=>`<div class="card fund"><div class="top"><button class="link" data-a="go" data-p="emp" data-id="${r.e.id}">${esc(r.e.name)}</button><small class="${r.b<0?'bad':''}">${dText(r.b)}</small></div></div>`).join('')||'<div class="card"><small>Hali yozuv yo\'q.</small></div>')};
+const qEmp=P.emp;P.emp=()=>{const h=qEmp();if(!boss())return h;const add=dCard(V.id,true)+dForm(V.id);
+ return h.includes('>Oylik yozish</button>')?h.replace('>Oylik yozish</button>',()=>'>Oylik yozish</button>'+add):h+add};
+const qMine=P.mine;P.mine=()=>qMine()+(!S.me.boss&&debts().some(q=>q.emp==S.me.id)?dCard(S.me.id):'');
+const qMore=P.more;P.more=()=>boss()?qMore().replace('<h2 class="cat">Moliya</h2><div class="grid three">',s=>s+tile(['debts','Oldi-berdi','coin'])):qMore();
+const qLoad=zload;zload=async(page,e)=>{await qLoad(page,e);
+ if(['emp','debts','mine'].includes(page)){const r=await rpc('ish_q',{p_token:token,p_action:'list',p:{}});X.debts=r.list||[]}};
+const qAct=act;act=async(d,b)=>{const a=d.a;if(!a.startsWith('q_'))return qAct(d,b);
+ let body;
+ if(a=='q_add'){V.qe=val('q_e');V.qk=val('q_k');if(!V.qe){V.note='Xodimni tanlang.';return}if(!num('q_s')){V.note='Summani yozing.';return}
+  body={emp:V.qe,kind:V.qk,sum:String(num('q_s')),note:val('q_n'),d:val('q_d')}}
+ else{if(V.sure!='q'+d.id){V.sure='q'+d.id;return}V.sure=null;body={id:+d.id}}
+ const r=await rpc('ish_q',{p_token:token,p_action:a.slice(2),p:body});
+ if(r.error){if(r.error=='auth'){setToken(null);S=null;return}V.note=r.error;return}
+ if(a=='q_add')V.qe='';
+ await xload();OK=true;return a=='q_add'?'clear':undefined};
 
 /* ---------- chizish va animatsiya ---------- */
 const still=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
